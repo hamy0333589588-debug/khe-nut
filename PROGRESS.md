@@ -1,6 +1,6 @@
 # TIẾN ĐỘ DỰ ÁN "KHE NỨT" (PROGRESS.md)
 
-Cập nhật lần cuối: 2026-12-26 (Hoàn tất Giai đoạn 4A: Thạch Giáp + Căn cứ + Cây nâng cấp — Đã đẩy lên Vercel, chờ người dùng thử trước khi làm Dạ Yến)
+Cập nhật lần cuối: 2026-12-26 (Hoàn tất Giai đoạn 5A: Nền Chunk Streaming + Ngày/Đêm + Bản đồ + Rừng Ngọc Bích 300×300m — Chờ người dùng thử trước khi làm Núi tuyết)
 
 - **Repo GitHub:** `https://github.com/hamy0333589588-debug/khe-nut` (đã gắn SSH Deploy Key tự động đẩy code)
 - **Link chơi chính thức (Vercel Hobby):** `https://khe-nut-zeta.vercel.app/`
@@ -11,41 +11,40 @@ Cập nhật lần cuối: 2026-12-26 (Hoàn tất Giai đoạn 4A: Thạch Giá
 - [x] **Giai đoạn 2:** Nhân vật, vật lý Rapier, camera góc nhìn thứ 3, joystick đa chạm, 1 khu phố 200×200m, bảng đo FPS *(Đã hoàn tất)*
 - [x] **Giai đoạn 3:** Anh hùng Lôi Vũ, chiến đấu cơ bản, 2 loại quái, 1 nhiệm vụ, tự lưu + xuất/nhập file lưu + unit test *(Đã hoàn tất)*
 - [~] **Giai đoạn 4:** Thêm 3 anh hùng Thạch Giáp, Dạ Yến, Hỏa Linh + cây nâng cấp + đổi anh hùng tại căn cứ
-  - [~] **Giai đoạn 4A (Hiện tại):** **Thạch Giáp** + Trạm Căn Cứ đổi anh hùng + Cây nâng cấp 3 nhánh riêng + Lưu đa anh hùng *(Đã deploy lên Vercel, chờ người dùng chơi thử trước khi sang 4B)*
-  - [ ] **Giai đoạn 4B:** **Dạ Yến** (phóng móc đu tòa nhà, Móc Giật, Đá Xoay, Bẫy Cáp, Mạng Cáp Treo)
-  - [ ] **Giai đoạn 4C:** **Hỏa Linh** (phản lực lửa bay ngắn, Cầu Lửa, Vòng Lửa, Vệt Cháy, Mưa Sao Lửa)
-- [ ] **Giai đoạn 5:** Hệ thống chia ô (chunk) + lần lượt đủ 5 vùng địa hình, ngày/đêm, bản đồ nhỏ/lớn, dịch chuyển nhanh, 5 loại quái
+  - [x] **Giai đoạn 4A:** **Thạch Giáp** + Trạm Căn Cứ đổi anh hùng + Cây nâng cấp 3 nhánh riêng *(Đã hoàn tất)*
+  - [ ] **Giai đoạn 4B:** **Dạ Yến** *(chờ lượt hoặc sau GĐ 5 theo chỉ định)*
+  - [ ] **Giai đoạn 4C:** **Hỏa Linh** *(chờ lượt hoặc sau GĐ 5 theo chỉ định)*
+- [~] **Giai đoạn 5:** Hệ thống chia ô (chunk) + lần lượt đủ 5 vùng địa hình, ngày/đêm, bản đồ nhỏ/lớn, dịch chuyển nhanh, 5 loại quái
+  - [~] **Giai đoạn 5A (Hiện tại):** Nền **Chunk Streaming (`64×64m`)** + **Ngày/Đêm** + **Minimap & Bản đồ lớn + Dịch chuyển nhanh** + **Vùng Rừng Ngọc Bích `300×300m`** *(Đã deploy lên Vercel, chờ người dùng chơi thử trước khi sang Núi tuyết)*
+  - [ ] **Giai đoạn 5B:** **Vùng Núi tuyết** (vách đá, hang, gió lạnh đẩy người chơi, quái bay)
+  - [ ] **Giai đoạn 5C:** **Vùng Sa mạc** (cồn cát, di tích, bão cát giảm tầm nhìn, quái chui từ cát)
+  - [ ] **Giai đoạn 5D:** **Vùng Bờ biển** (cảng, hải đăng, đảo nhỏ, quái giáp dày)
 - [ ] **Giai đoạn 6:** Đủ chuỗi 5 nhiệm vụ & trùm riêng cho mỗi anh hùng, 7 loại nhiệm vụ, trận chiến trùm cuối
 - [ ] **Giai đoạn 7:** Tối ưu sâu cho iPhone X, sửa lỗi, PWA màn hình chính, âm thanh hoàn chỉnh, hướng dẫn người chơi mới
 
 ---
 
-## Nhật ký chi tiết Giai đoạn 4A (Thạch Giáp)
+## Nhật ký chi tiết Giai đoạn 5A (Chunk Streaming & Rừng Ngọc Bích)
 
 ### Việc đã làm
-1. **Dữ liệu JSON & Lưu đa anh hùng (`src/data/heroes.json`, `src/data/skills.json`, `src/data/upgrades.json`, `src/save/save-system.ts`):**
-   - Thêm dữ liệu **Thạch Giáp** (260 máu, chạy chậm hơn Lôi Vũ, combo 3 đòn nặng, giữ nút Nhảy tụ lực Nhảy Siêu Cao) và 4 kỹ năng (*Cú Đấm Địa Chấn*, *Tường Đá*, *Giáp Nham*, *Núi Lở*).
-   - Nâng cấp hệ thống lưu lên `v2` (tự động giữ nguyên tiến trình `v1` Giai đoạn 3), lưu riêng **cấp độ, XP và 3 nhánh nâng cấp** (*Thể Phách, Uy Lực, Nhịp Năng Lượng*) cho từng anh hùng.
-2. **Trạm Căn Cứ Tân Cảng & Cây nâng cấp (`src/world/hero-base.ts`, `src/ui/combat-hud.ts`):**
-   - Đặt Trạm Căn Cứ tại góc Đông-Nam Quảng trường (`x: 16, z: 16`). Đứng vào vùng sáng hiện nút **Căn Cứ / Đổi Anh Hùng** để đổi qua lại giữa **Lôi Vũ** và **Thạch Giáp**, hoặc nâng cấp 3 nhánh chỉ số bằng Mảnh Nâng Cấp.
-3. **Model, Animation & Bộ chiêu Thạch Giáp (`src/player/hero-avatar.ts`, `src/combat/vfx-pool.ts`, `src/core/game-engine.ts`):**
-   - Model Thạch Giáp vạm vỡ giáp đá bazan xám đen + mạch khoáng thạch vàng hổ phách + găng đá lớn.
-   - **Cú Đấm Địa Chấn:** Sóng xung kích hình quạt rộng, đẩy văng mạnh quái phía trước.
-   - **Tường Đá:** Dựng vách đá thật có collider Rapier chặn đạn Pháp Sư Hư Không và cản quái trong `5.5s`.
-   - **Giáp Nham:** Tạo `85+` khiên máu ảo + giảm `35%` sát thương nhận vào + vòng sáng hổ phách quanh chân.
-   - **Tuyệt chiêu Núi Lở:** Triệu hồi 6 cột đá nhô lên quanh bán kính `7.5m`, gây sát thương lớn và hất văng quái.
-   - **Giữ nút Nhảy:** Tụ lực từ `0% → 100%` rồi thả tay để bật **Nhảy Siêu Cao**, khi đáp đất tự phát sóng chấn động gây sát thương xung quanh.
-4. **Kiểm thử (`tests/stage4a.test.ts`):** Tổng cộng **16/16 bài test** đạt.
+1. **Nền Chunk Streaming (`src/world/chunk-manager.ts`, `src/ui/debug-hud.ts`):**
+   - Chia bản đồ thành các ô vuông `64×64m`, tải vùng `3×3` quanh người chơi (tối đa 1 chunk/khung hình để không khựng khi qua ranh giới) và giải phóng triệt để geometry/material/collider khi đi xa.
+   - Bổ sung chỉ số **Chunks** và **Geo GPU** lên Bảng Debug để theo dõi trực tiếp trước và sau khi chuyển vùng.
+2. **Mở cổng Bắc Thành phố (`src/world/city-district.ts`) nối liền Rừng Ngọc Bích `300×300m` (`src/world/forest-region.ts`):**
+   - Đi bộ thẳng qua cổng Bắc (`x ∈ [-14, 14], z = -100`) sang Rừng Ngọc Bích (`x ∈ [-150, 150], z ∈ [-400, -100]`) liền mạch không màn hình chờ, không rơi xuyên đất.
+   - Rừng gồm: cây dày (`InstancedMesh`), **Suối Đom Đóm** & cầu gỗ, **3 địa danh** (*Cổng Rừng Tân Cảng, Suối Đom Đóm, Đền Rễ Cây*), **5 Linh Thạch ẩn** (+40 XP & +1 Mảnh), **1 Điểm Dịch Chuyển Nhanh** cạnh Đền Rễ Cây, **2 sự kiện ngẫu nhiên** (*Phục Kích Bụi Rậm* & *Giải Vây Đền Rễ Cây*), và **1 loại quái mới** (*Báo Rừng Phục Kích* `forest_ambusher` trong `enemies.json`).
+3. **Chu kỳ Ngày/Đêm (`src/world/day-night.ts`) & Bản đồ nhỏ/lớn + Dịch chuyển nhanh (`src/ui/world-map.ts`):**
+   - Chu kỳ Ngày/Đêm 4 phút đổi màu trời, sương mù và ánh sáng tự động.
+   - **Minimap** góc trên phải cập nhật theo vị trí & hướng nhìn; bấm vào mở **Bản đồ lớn** xem toàn cảnh Thành phố + Rừng, đếm vật phẩm ẩn và **Dịch chuyển nhanh** giữa Căn Cứ Thành phố và Đền Rễ Cây.
+4. **Kiểm thử (`tests/stage5a.test.ts`):** Tổng cộng **20/20 bài test** đạt.
 
-### Việc chưa làm (Dành cho Giai đoạn 4B, 4C và sau đó)
-- **Dạ Yến** (GĐ 4B) và **Hỏa Linh** (GĐ 4C) — sẽ làm ngay sau khi bạn thử xong Thạch Giáp.
-- Mở rộng 5 vùng địa hình chia ô (GĐ 5), đủ chuỗi nhiệm vụ & trùm (GĐ 6), PWA & âm thanh hoàn chỉnh (GĐ 7).
+### Việc chưa làm (Dành cho Giai đoạn 5B, 5C, 5D)
+- Núi tuyết (5B), Sa mạc (5C), Bờ biển (5D) — sẽ làm lần lượt sau khi bạn thử xong Vùng Rừng.
 
 ### Phân biệt Đã kiểm tra vs Chưa kiểm tra
 - **Đã kiểm tra (trên máy phát triển & trình duyệt máy tính mở link Vercel thật):**
-  - `npm run test`: 16/16 bài test đạt.
-  - `npm run build` (`tsc --noEmit && vite build` đích `safari16`): 0 lỗi.
-  - Mở `https://khe-nut-zeta.vercel.app/`: đi tới Trạm Căn Cứ, nâng cấp & đổi sang Thạch Giáp, thử giữ Nhảy siêu cao, Cú Đấm Địa Chấn, Tường Đá, Giáp Nham và Núi Lở, 0 lỗi console.
+  - `npm run test`: 20/20 bài test đạt.
+  - `npm run build`: 0 lỗi TypeScript strict.
+  - Mở `https://khe-nut-zeta.vercel.app/`: đo Draw call & Geo GPU tại Thành phố trước khi đi, đi bộ xuyên cổng Bắc sang Rừng Ngọc Bích (xem Chunk tự nạp & giải phóng, không rơi xuyên đất), chạm Minimap mở Bản đồ lớn và Dịch chuyển nhanh về Căn Cứ Thành phố.
 - **Chưa kiểm tra (cần người dùng thử trên iPhone thật):**
-  - Cảm giác **giữ ngón tay vào nút Nhảy** để tụ lực Nhảy Siêu Cao trên màn hình cảm ứng iPhone.
-  - Hoàn thành nhiệm vụ "Khe Nứt Đầu Tiên" bằng **Thạch Giáp** và đo **FPS trên iPhone X** ở mức Đồ họa Thấp khi tung tuyệt chiêu **Núi Lở** vào Đợt 3 (8 quái).
+  - Chơi liên tục **15 phút** trên iPhone (dạo giữa Thành phố & Rừng, đánh sự kiện ngẫu nhiên, nhặt linh thạch) xem có bị văng Safari hay tụt FPS dưới 30 ở mức Đồ họa Thấp không.

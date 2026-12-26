@@ -74,6 +74,8 @@ export class CombatHud {
   private readonly soundCheckbox: HTMLInputElement;
   private readonly saveStatusEl: HTMLElement;
   private readonly importFileInput: HTMLInputElement;
+  private readonly toastEl: HTMLElement;
+  private toastTimer = 0;
 
   private readonly damageSlots: FloatingNumSlot[] = [];
   private readonly projVec = new THREE.Vector3();
@@ -111,6 +113,7 @@ export class CombatHud {
         Lưu / Cài đặt
       </button>
 
+      <div class="world-toast is-hidden" id="world-toast"></div>
       <div class="damage-layer" id="damage-layer"></div>
 
       <!-- Hộp thoại Căn Cứ: Đổi Anh Hùng & Cây Nâng Cấp -->
@@ -211,6 +214,7 @@ export class CombatHud {
     this.soundCheckbox = this.must<HTMLInputElement>('#chk-sound');
     this.saveStatusEl = this.must('#save-status-msg');
     this.importFileInput = this.must<HTMLInputElement>('#input-import-save');
+    this.toastEl = this.must('#world-toast');
 
     const damageLayer = this.must('#damage-layer');
     for (let i = 0; i < MAX_DAMAGE_NUMBERS; i += 1) {
@@ -505,7 +509,19 @@ export class CombatHud {
     slot.el.className = `dmg-num dmg-${kind}`;
   }
 
+  public showToast(text: string, durationSec = 3.2): void {
+    this.toastEl.textContent = text;
+    this.toastEl.classList.remove('is-hidden');
+    this.toastTimer = durationSec;
+  }
+
   public updateDamageNumbers(dt: number, camera: THREE.Camera, width: number, height: number): void {
+    if (this.toastTimer > 0) {
+      this.toastTimer = Math.max(0, this.toastTimer - dt);
+      if (this.toastTimer <= 0) {
+        this.toastEl.classList.add('is-hidden');
+      }
+    }
     for (const slot of this.damageSlots) {
       if (!slot.active) continue;
       slot.age += dt;

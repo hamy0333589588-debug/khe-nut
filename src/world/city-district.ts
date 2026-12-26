@@ -148,9 +148,10 @@ export function buildCityDistrict(
 
   addFixedCuboid(0, -2.0, 0, 120, 2.0, 120);
 
-  // Tường chắn an toàn vô hình cao 16m ở đúng rìa ±100m để nhân vật không rơi khỏi bản đồ
+  // Tường chắn an toàn ở rìa thành phố (chừa cổng Bắc x in [-14, +14] tại z = -100 để đi thẳng sang Rừng)
   const wallThickness = 1.0;
-  addFixedCuboid(0, 8, -HALF_DISTRICT - wallThickness, HALF_DISTRICT + 2, 8, wallThickness);
+  addFixedCuboid(-57, 8, -HALF_DISTRICT - wallThickness, 43, 8, wallThickness);
+  addFixedCuboid(57, 8, -HALF_DISTRICT - wallThickness, 43, 8, wallThickness);
   addFixedCuboid(0, 8, HALF_DISTRICT + wallThickness, HALF_DISTRICT + 2, 8, wallThickness);
   addFixedCuboid(-HALF_DISTRICT - wallThickness, 8, 0, wallThickness, 8, HALF_DISTRICT + 2);
   addFixedCuboid(HALF_DISTRICT + wallThickness, 8, 0, wallThickness, 8, HALF_DISTRICT + 2);
@@ -183,10 +184,11 @@ export function buildCityDistrict(
     }
   }
 
-  // Viền rào chắn thấp cảnh quan quanh chu vi ±99.5m
+  // Viền rào chắn thấp cảnh quan quanh chu vi ±99.5m (mở lối đi cổng Bắc sang Rừng)
   const curbColor = 0x38bdf8;
   const perimeterBars: BoxSpec[] = [
-    { x: 0, y: 0.45, z: -99.6, sx: 200, sy: 0.9, sz: 0.8, colorHex: curbColor },
+    { x: -57, y: 0.45, z: -99.6, sx: 86, sy: 0.9, sz: 0.8, colorHex: curbColor },
+    { x: 57, y: 0.45, z: -99.6, sx: 86, sy: 0.9, sz: 0.8, colorHex: curbColor },
     { x: 0, y: 0.45, z: 99.6, sx: 200, sy: 0.9, sz: 0.8, colorHex: curbColor },
     { x: -99.6, y: 0.45, z: 0, sx: 0.8, sy: 0.9, sz: 198.4, colorHex: curbColor },
     { x: 99.6, y: 0.45, z: 0, sx: 0.8, sy: 0.9, sz: 198.4, colorHex: curbColor }

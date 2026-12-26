@@ -31,5 +31,20 @@
     "xpReward": 25,
     "colorHex": "#06b6d4",
     "accentHex": "#facc15"
+  },
+  "forest_ambusher": {
+    "id": "forest_ambusher",
+    "name": "Báo Rừng Phục Kích",
+    "kind": "ambush",
+    "maxHp": 85,
+    "moveSpeed": 6.4,
+    "damage": 18,
+    "attackRange": 2.3,
+    "telegraphDuration": 0.55,
+    "attackCooldown": 1.15,
+    "hitRadius": 2.4,
+    "xpReward": 30,
+    "colorHex": "#15803d",
+    "accentHex": "#a855f7"
   }
 }

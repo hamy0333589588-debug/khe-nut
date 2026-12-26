@@ -46,12 +46,20 @@ export interface QuestProgressSave {
   readonly currentWave: number;
 }
 
+export interface WorldProgressSave {
+  readonly collectedItems: readonly string[];
+  readonly unlockedFastTravel: readonly string[];
+  readonly completedEvents: readonly string[];
+  readonly timeOfDay: number; // 0..1 (0.25 = sáng, 0.5 = trưa, 0.75 = chiều tối, 0.0 = nửa đêm)
+}
+
 export interface KheNutSaveData {
   readonly version: number;
   readonly updatedAt: string;
   readonly settings: GameSettingsSave;
   readonly player: PlayerProgressSave;
   readonly quest: QuestProgressSave;
+  readonly world: WorldProgressSave;
 }
 
 export interface EffectiveHeroStats {
@@ -196,6 +204,12 @@ export function createDefaultSaveData(defaultQuality: QualityTier = 'low'): KheN
       questId: 'khe_nut_dau_tien',
       phase: 'talk_npc',
       currentWave: 1
+    },
+    world: {
+      collectedItems: [],
+      unlockedFastTravel: ['ft_city_base'],
+      completedEvents: [],
+      timeOfDay: 0.36
     }
   };
 }
@@ -302,9 +316,9 @@ export function parseAndValidateSaveJson(
   const waveRaw = isFiniteNumber(q['currentWave']) ? Math.floor(q['currentWave']) : 1;
   const currentWave = Math.min(3, Math.max(1, waveRaw));
 
-  const x = isFiniteNumber(p['x']) ? Math.max(-95, Math.min(95, p['x'])) : 0;
+  const x = isFiniteNumber(p['x']) ? Math.max(-148, Math.min(148, p['x'])) : 0;
   const y = isFiniteNumber(p['y']) ? Math.max(0.1, Math.min(40, p['y'])) : 0.2;
-  const z = isFiniteNumber(p['z']) ? Math.max(-95, Math.min(95, p['z'])) : 22;
+  const z = isFiniteNumber(p['z']) ? Math.max(-398, Math.min(98, p['z'])) : 22;
 
   const heroId: HeroId =
     typeof p['heroId'] === 'string' && VALID_HEROES.has(p['heroId'])
@@ -332,6 +346,20 @@ export function parseAndValidateSaveJson(
     thachGiapProfile = parseHeroProfile(heroesMap['thach_giap']);
   }
 
+  const worldRaw =
+    typeof obj['world'] === 'object' && obj['world'] !== null
+      ? (obj['world'] as Record<string, unknown>)
+      : {};
+  const toStrArray = (v: unknown, fallback: readonly string[]): readonly string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : fallback;
+  const unlockedFt = toStrArray(worldRaw['unlockedFastTravel'], ['ft_city_base']);
+  const ensuredFt = unlockedFt.includes('ft_city_base')
+    ? unlockedFt
+    : ['ft_city_base', ...unlockedFt];
+  const timeOfDay = isFiniteNumber(worldRaw['timeOfDay'])
+    ? ((worldRaw['timeOfDay'] % 1) + 1) % 1
+    : 0.36;
+
   return {
     ok: true,
     data: {
@@ -357,6 +385,12 @@ export function parseAndValidateSaveJson(
         questId: 'khe_nut_dau_tien',
         phase,
         currentWave
+      },
+      world: {
+        collectedItems: toStrArray(worldRaw['collectedItems'], []),
+        unlockedFastTravel: ensuredFt,
+        completedEvents: toStrArray(worldRaw['completedEvents'], []),
+        timeOfDay
       }
     }
   };

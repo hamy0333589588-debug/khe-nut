@@ -173,23 +173,24 @@ export class EnemyManager {
     const darkMat = new THREE.MeshLambertMaterial({ color: 0x1e1b4b });
     this.materials.push(accentMat, darkMat);
 
-    if (type === 'melee_rusher') {
-      const torsoGeo = new THREE.BoxGeometry(0.86, 1.05, 0.62);
+    if (type === 'melee_rusher' || type === 'forest_ambusher') {
+      const isAmbush = type === 'forest_ambusher';
+      const torsoGeo = new THREE.BoxGeometry(isAmbush ? 0.78 : 0.86, isAmbush ? 0.82 : 1.05, isAmbush ? 0.92 : 0.62);
       const headGeo = new THREE.BoxGeometry(0.46, 0.42, 0.46);
       const eyeGeo = new THREE.BoxGeometry(0.36, 0.11, 0.08);
       const clawGeo = new THREE.BoxGeometry(0.2, 0.55, 0.35);
       this.geometries.push(torsoGeo, headGeo, eyeGeo, clawGeo);
 
       const torso = new THREE.Mesh(torsoGeo, bodyMat);
-      torso.position.y = 0.85;
+      torso.position.y = isAmbush ? 0.75 : 0.85;
       const head = new THREE.Mesh(headGeo, darkMat);
-      head.position.y = 1.56;
+      head.position.set(0, isAmbush ? 1.28 : 1.56, isAmbush ? 0.25 : 0);
       const eye = new THREE.Mesh(eyeGeo, accentMat);
-      eye.position.set(0, 1.58, 0.22);
+      eye.position.set(0, isAmbush ? 1.3 : 1.58, isAmbush ? 0.48 : 0.22);
       const leftClaw = new THREE.Mesh(clawGeo, accentMat);
-      leftClaw.position.set(0.56, 0.82, 0.25);
+      leftClaw.position.set(0.54, 0.78, 0.32);
       const rightClaw = new THREE.Mesh(clawGeo, accentMat);
-      rightClaw.position.set(-0.56, 0.82, 0.25);
+      rightClaw.position.set(-0.54, 0.78, 0.32);
       enemyGroup.add(torso, head, eye, leftClaw, rightClaw);
     } else {
       // Pháp Sư Hư Không bay lơ lửng nhẹ, có trượng & lõi sáng
@@ -223,7 +224,7 @@ export class EnemyManager {
 
     // Vòng cảnh báo đỏ dưới chân / hướng bắn trước khi quái ra đòn
     const teleGeo =
-      type === 'melee_rusher'
+      type === 'melee_rusher' || type === 'forest_ambusher'
         ? new THREE.RingGeometry(0.2, archetype.hitRadius ?? 2.2, 20)
         : new THREE.PlaneGeometry(0.24, 12.0);
     teleGeo.rotateX(-Math.PI / 2);
@@ -386,7 +387,7 @@ export class EnemyManager {
         const speed = e.archetype.moveSpeed * e.slowFactor;
         let moveFactor = 0;
 
-        if (e.type === 'melee_rusher') {
+        if (e.type === 'melee_rusher' || e.type === 'forest_ambusher') {
           if (dist > e.archetype.attackRange * 0.85) {
             moveFactor = 1;
           } else if (e.cooldownTimer <= 0) {
@@ -448,7 +449,7 @@ export class EnemyManager {
           e.aiState = 'recover';
           e.stateTimer = 0.28;
 
-          if (e.type === 'melee_rusher') {
+          if (e.type === 'melee_rusher' || e.type === 'forest_ambusher') {
             const hitR = e.archetype.hitRadius ?? 2.25;
             if (dist <= hitR && Math.abs(playerY - e.y) < 2.2 && !playerInvulnerable) {
               playerDamaged += e.archetype.damage;
@@ -487,8 +488,8 @@ export class EnemyManager {
           e.z = barrier.z + (bz / bDist) * barrier.radius;
         }
       }
-      e.x = Math.max(-34, Math.min(34, e.x));
-      e.z = Math.max(-34, Math.min(34, e.z));
+      e.x = Math.max(-145, Math.min(145, e.x));
+      e.z = Math.max(-395, Math.min(95, e.z));
 
       e.group.position.set(e.x, e.y, e.z);
       e.group.rotation.y = e.yaw;

@@ -271,9 +271,11 @@ export class PlayerController {
     const grounded = this.controller.computedGrounded() && this.verticalVelocity <= 0.15;
 
     const currentPos = this.body.translation();
-    this.nextBodyPos.x = Math.max(-99.2, Math.min(99.2, currentPos.x + corrected.x));
+    const minX = currentPos.z < -100 ? -149.2 : -99.2;
+    const maxX = currentPos.z < -100 ? 149.2 : 99.2;
+    this.nextBodyPos.x = Math.max(minX, Math.min(maxX, currentPos.x + corrected.x));
     this.nextBodyPos.y = currentPos.y + corrected.y;
-    this.nextBodyPos.z = Math.max(-99.2, Math.min(99.2, currentPos.z + corrected.z));
+    this.nextBodyPos.z = Math.max(-399.2, Math.min(99.2, currentPos.z + corrected.z));
 
     if (this.nextBodyPos.y < CAPSULE_CENTER_OFFSET_Y) {
       this.nextBodyPos.y = CAPSULE_CENTER_OFFSET_Y;

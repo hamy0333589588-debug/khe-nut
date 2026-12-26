@@ -13,6 +13,10 @@ import {
 import { GameAudio } from './audio';
 import { buildCityDistrict, type BuiltCityDistrict } from '../world/city-district';
 import { HeroBaseStation } from '../world/hero-base';
+import { ChunkManager, getRegionNameAt } from '../world/chunk-manager';
+import { buildForestChunk, ForestFeaturesController } from '../world/forest-region';
+import { DayNightCycle } from '../world/day-night';
+import { WorldMapUi } from '../ui/world-map';
 import { HeroAvatar, type HeroMotionState } from '../player/hero-avatar';
 import { PlayerController, computeWorldMoveDirection } from '../player/character-controller';
 import { ThirdPersonCamera } from '../player/third-person-camera';
@@ -33,6 +37,8 @@ import {
   FIRST_RIFT_QUEST,
   HEROES_DATA,
   SKILLS_DATA,
+  WORLD_DATA,
+  type EnemyTypeId,
   type HeroId
 } from '../data/game-data';
 import {
@@ -204,6 +210,24 @@ export async function mountGame(root: HTMLElement): Promise<void> {
   const heroBase = new HeroBaseStation();
   scene.add(heroBase.group);
 
+  const chunkManager = new ChunkManager(
+    RAPIER,
+    physicsWorld,
+    buildForestChunk,
+    QUALITY_PRESETS[qualityTier].shadows
+  );
+  scene.add(chunkManager.root);
+
+  const forestFeatures = new ForestFeaturesController();
+  forestFeatures.syncFromSave(
+    saveState.world.collectedItems,
+    saveState.world.unlockedFastTravel,
+    saveState.world.completedEvents
+  );
+  scene.add(forestFeatures.group);
+
+  const dayNight = new DayNightCycle(saveState.world.timeOfDay);
+
   let activeHeroId: HeroId = saveState.player.heroId;
   const heroAvatar = new HeroAvatar(activeHeroId);
   heroAvatar.setCastShadow(QUALITY_PRESETS[qualityTier].shadows);
@@ -230,6 +254,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     saveState.player.z
   );
   playerController.setHeroProfile(activeHeroId);
+  chunkManager.update(saveState.player.x, saveState.player.z, true);
 
   const tpCamera = new ThirdPersonCamera(RAPIER, window.innerWidth / Math.max(1, window.innerHeight));
   const audio = new GameAudio();
@@ -369,6 +394,10 @@ export async function mountGame(root: HTMLElement): Promise<void> {
         questId: 'khe_nut_dau_tien',
         phase: questCtrl.getPhase(),
         currentWave: questCtrl.getCurrentWave()
+      },
+      world: {
+        ...saveState.world,
+        timeOfDay: dayNight.getTimeOfDay()
       }
     };
     writeSaveData(saveState, storage);
@@ -400,6 +429,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
 
     fog.near = preset.fogNear;
     fog.far = preset.fogFar;
+    chunkManager.setEnableShadows(preset.shadows);
 
     debugHud.updateQualityTier(nextTier, autoDowngraded);
     persistSave();
@@ -413,8 +443,30 @@ export async function mountGame(root: HTMLElement): Promise<void> {
   });
   debugHud.updateQualityTier(qualityTier, false);
 
+  const worldMapUi = new WorldMapUi(uiLayer, {
+    onFastTravel: (_pointId: string, tx: number, tz: number, name: string) => {
+      audio.unlock();
+      chunkManager.update(tx, tz, true);
+      playerController.teleport(tx, 0.25, tz);
+      lastKnownX = tx;
+      lastKnownY = 0.25;
+      lastKnownZ = tz;
+      combatHud.showToast(`Đã dịch chuyển tới ${name}`);
+      persistSave(tx, 0.25, tz);
+    }
+  });
+  worldMapUi.bindOpenAction(() => {
+    audio.unlock();
+    worldMapUi.openWorldMap(
+      lastKnownX,
+      lastKnownZ,
+      saveState.world.collectedItems,
+      saveState.world.unlockedFastTravel
+    );
+  });
+
   const spawnWave = (
-    spawns: Array<{ readonly type: 'melee_rusher' | 'ranged_caster'; readonly x: number; readonly z: number }>
+    spawns: Array<{ readonly type: EnemyTypeId; readonly x: number; readonly z: number }>
   ): void => {
     enemyManager.clearAll();
     for (const sp of spawns) {
@@ -590,6 +642,12 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       combatHud.hideDialogue();
 
       questCtrl.setState(saveState.quest.phase, saveState.quest.currentWave);
+      forestFeatures.syncFromSave(
+        saveState.world.collectedItems,
+        saveState.world.unlockedFastTravel,
+        saveState.world.completedEvents
+      );
+      chunkManager.update(saveState.player.x, saveState.player.z, true);
       playerController.teleport(saveState.player.x, saveState.player.y, saveState.player.z);
 
       if (saveState.quest.phase === 'combat_waves') {
@@ -613,6 +671,12 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       lockedTargetId = null;
       enemyManager.clearAll();
       questCtrl.restartQuest();
+      forestFeatures.syncFromSave(
+        saveState.world.collectedItems,
+        saveState.world.unlockedFastTravel,
+        saveState.world.completedEvents
+      );
+      chunkManager.update(0, 22, true);
       playerController.teleport(0, 0.2, 22);
     }
   });
@@ -764,7 +828,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     if (rawDt <= 0) return;
     const dt = Math.min(0.05, rawDt);
 
-    if (combatHud.isModalOpen() || playerDefeated) {
+    if (combatHud.isModalOpen() || worldMapUi.isOpen() || playerDefeated) {
       controls.consumeSnapshot();
       renderer.info.reset();
       renderer.render(scene, tpCamera.camera);
@@ -1222,6 +1286,99 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     lastKnownY = playerOut.feetY;
     lastKnownZ = playerOut.feetZ;
 
+    // Tải & giải phóng các chunk thế giới mở xung quanh người chơi
+    chunkManager.update(lastKnownX, lastKnownZ, false);
+
+    // Cập nhật vật phẩm ẩn, điểm dịch chuyển & 2 sự kiện ngẫu nhiên trong Rừng
+    const forestEvt = forestFeatures.update(
+      dt,
+      lastKnownX,
+      lastKnownZ,
+      questCtrl.getPhase() === 'combat_waves'
+    );
+    if (forestEvt.collectedItem) {
+      const nextXp = activeProfile.xp + 40;
+      activeProfile = {
+        ...activeProfile,
+        xp: nextXp,
+        level: computeLevelFromXp(nextXp).level
+      };
+      saveState = {
+        ...saveState,
+        player: {
+          ...saveState.player,
+          upgradeShards: saveState.player.upgradeShards + 1
+        },
+        world: {
+          ...saveState.world,
+          collectedItems: [...saveState.world.collectedItems, forestEvt.collectedItem.id]
+        }
+      };
+      effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+      audio.playQuestComplete();
+      combatHud.showToast(`Nhặt ${forestEvt.collectedItem.name} (+40 XP, +1 Mảnh)!`);
+      persistSave(lastKnownX, lastKnownY, lastKnownZ);
+    }
+    if (forestEvt.unlockedFastTravel) {
+      saveState = {
+        ...saveState,
+        world: {
+          ...saveState.world,
+          unlockedFastTravel: [...saveState.world.unlockedFastTravel, forestEvt.unlockedFastTravel.id]
+        }
+      };
+      audio.playQuestComplete();
+      combatHud.showToast(`Đã mở khóa Dịch chuyển: ${forestEvt.unlockedFastTravel.name}`);
+      persistSave(lastKnownX, lastKnownY, lastKnownZ);
+    }
+    if (forestEvt.triggeredEvent) {
+      const ev = forestEvt.triggeredEvent;
+      combatHud.showToast(`Sự kiện: ${ev.name}!`);
+      enemyManager.clearAll();
+      let idx = 0;
+      for (const sp of ev.enemies) {
+        for (let c = 0; c < sp.count; c += 1) {
+          const ang = (idx / 6) * Math.PI * 2;
+          enemyManager.spawnEnemy(
+            sp.type,
+            ev.x + Math.cos(ang) * 8.5,
+            ev.z + Math.sin(ang) * 8.5
+          );
+          idx += 1;
+        }
+      }
+    }
+
+    const activeForestEventId = forestFeatures.getActiveEventId();
+    if (activeForestEventId !== null && enemyManager.getAliveCount() === 0) {
+      const ev = WORLD_DATA.forestEvents.find((e) => e.id === activeForestEventId);
+      forestFeatures.setActiveEvent(null);
+      if (ev) {
+        const nextXp = activeProfile.xp + ev.rewardXp;
+        activeProfile = {
+          ...activeProfile,
+          xp: nextXp,
+          level: computeLevelFromXp(nextXp).level
+        };
+        heroHp = effectiveStats.maxHp;
+        saveState = {
+          ...saveState,
+          player: {
+            ...saveState.player,
+            upgradeShards: saveState.player.upgradeShards + ev.rewardShards
+          },
+          world: {
+            ...saveState.world,
+            completedEvents: [...saveState.world.completedEvents, ev.id]
+          }
+        };
+        effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+        audio.playQuestComplete();
+        combatHud.showToast(`Hoàn thành ${ev.name}! (+${ev.rewardXp} XP, +${ev.rewardShards} Mảnh)`);
+        persistSave(lastKnownX, lastKnownY, lastKnownZ);
+      }
+    }
+
     // Thạch Giáp đáp xuống sau Nhảy Siêu Cao -> phát chấn động
     if (playerOut.justLanded && pendingSuperSlam && activeHeroData.superJump) {
       pendingSuperSlam = false;
@@ -1372,8 +1529,19 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     }
 
     const questPrompt = questCtrl.update(dt, lastKnownX, lastKnownZ, aliveEnemies);
+    const dayInfo = dayNight.update(dt, scene, fog, hemiLight, sunLight);
+    const regionName = getRegionNameAt(lastKnownX, lastKnownZ);
     heroBase.update(dt);
     combatHud.setBaseButtonVisible(heroBase.isPlayerNear(lastKnownX, lastKnownZ));
+    worldMapUi.updateMinimap(
+      lastKnownX,
+      lastKnownZ,
+      playerOut.facingYaw,
+      regionName,
+      dayInfo.clockLabel,
+      enemyManager.getEnemies(),
+      saveState.world.collectedItems
+    );
 
     heroAvatar.root.position.set(lastKnownX, lastKnownY, lastKnownZ);
     heroAvatar.update({
@@ -1515,7 +1683,8 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     );
     if (shouldRefreshHud) {
       const snap = perfStats.getSnapshot();
-      debugHud.updateMetrics(snap, activeDpr);
+      const cStats = chunkManager.getStats();
+      debugHud.updateMetrics(snap, activeDpr, cStats.loadedCount, renderer.info.memory.geometries);
       const downgraded = qualityMonitor.evaluate(0.25, snap.fps, qualityTier);
       if (downgraded !== null) {
         applyQualityPreset(downgraded, true);

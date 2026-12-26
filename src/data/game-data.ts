@@ -3,6 +3,7 @@ import skillsJson from './skills.json';
 import enemiesJson from './enemies.json';
 import questsJson from './quests.json';
 import upgradesJson from './upgrades.json';
+import worldJson from './world.json';
 
 export type HeroId = 'loi_vu' | 'thach_giap';
 
@@ -188,12 +189,12 @@ export interface SkillsDataMap {
   };
 }
 
-export type EnemyTypeId = 'melee_rusher' | 'ranged_caster';
+export type EnemyTypeId = 'melee_rusher' | 'ranged_caster' | 'forest_ambusher';
 
 export interface EnemyArchetypeData {
   readonly id: EnemyTypeId;
   readonly name: string;
-  readonly kind: 'melee' | 'ranged';
+  readonly kind: 'melee' | 'ranged' | 'ambush';
   readonly maxHp: number;
   readonly moveSpeed: number;
   readonly preferredMinDist?: number;
@@ -262,6 +263,44 @@ export interface UpgradesConfigData {
   };
 }
 
+export interface WorldRegionData {
+  readonly id: 'city' | 'forest';
+  readonly name: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly color: string;
+}
+
+export interface WorldPointData {
+  readonly id: string;
+  readonly regionId: string;
+  readonly name: string;
+  readonly x: number;
+  readonly z: number;
+  readonly defaultUnlocked?: boolean;
+}
+
+export interface ForestEventData {
+  readonly id: string;
+  readonly name: string;
+  readonly x: number;
+  readonly z: number;
+  readonly triggerRadius: number;
+  readonly rewardXp: number;
+  readonly rewardShards: number;
+  readonly enemies: readonly QuestWaveSpawn[];
+}
+
+export interface WorldConfigData {
+  readonly regions: readonly WorldRegionData[];
+  readonly landmarks: readonly WorldPointData[];
+  readonly fastTravelPoints: readonly WorldPointData[];
+  readonly hiddenItems: readonly WorldPointData[];
+  readonly forestEvents: readonly ForestEventData[];
+}
+
 export const HEROES_DATA: Readonly<Record<HeroId, HeroData>> = heroesJson as Readonly<Record<HeroId, HeroData>>;
 export const LOI_VU_DATA: HeroData = HEROES_DATA.loi_vu;
 export const THACH_GIAP_DATA: HeroData = HEROES_DATA.thach_giap;
@@ -270,6 +309,7 @@ export const ENEMIES_DATA: Readonly<Record<EnemyTypeId, EnemyArchetypeData>> =
   enemiesJson as Readonly<Record<EnemyTypeId, EnemyArchetypeData>>;
 export const FIRST_RIFT_QUEST: FirstRiftQuestData = questsJson.khe_nut_dau_tien as FirstRiftQuestData;
 export const UPGRADES_DATA: UpgradesConfigData = upgradesJson as UpgradesConfigData;
+export const WORLD_DATA: WorldConfigData = worldJson as WorldConfigData;
 
 export function parseHexColor(hexString: string): number {
   const clean = hexString.startsWith('#') ? hexString.slice(1) : hexString;

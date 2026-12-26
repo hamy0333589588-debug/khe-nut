@@ -1,0 +1,67 @@
+{
+  "regions": [
+    {
+      "id": "city",
+      "name": "Thành phố Tân Cảng",
+      "minX": -100,
+      "maxX": 100,
+      "minZ": -100,
+      "maxZ": 100,
+      "color": "#475569"
+    },
+    {
+      "id": "forest",
+      "name": "Rừng Ngọc Bích",
+      "minX": -150,
+      "maxX": 150,
+      "minZ": -400,
+      "maxZ": -100,
+      "color": "#166534"
+    }
+  ],
+  "landmarks": [
+    { "id": "lm_city_plaza", "regionId": "city", "name": "Quảng Trường Trung Tâm", "x": 0, "z": -9 },
+    { "id": "lm_forest_gate", "regionId": "forest", "name": "Cổng Rừng Tân Cảng", "x": 0, "z": -125 },
+    { "id": "lm_forest_stream", "regionId": "forest", "name": "Suối Đom Đóm", "x": -55, "z": -220 },
+    { "id": "lm_forest_temple", "regionId": "forest", "name": "Đền Rễ Cây", "x": 0, "z": -295 }
+  ],
+  "fastTravelPoints": [
+    { "id": "ft_city_base", "regionId": "city", "name": "Căn Cứ Tân Cảng", "x": 16, "z": 16, "defaultUnlocked": true },
+    { "id": "ft_forest_temple", "regionId": "forest", "name": "Đền Rễ Cây (Rừng)", "x": 16, "z": -280, "defaultUnlocked": false }
+  ],
+  "hiddenItems": [
+    { "id": "fi_1", "regionId": "forest", "name": "Linh Thạch Bờ Suối", "x": -95, "z": -210 },
+    { "id": "fi_2", "regionId": "forest", "name": "Linh Thạch Cổ Thụ Tây", "x": -118, "z": -145 },
+    { "id": "fi_3", "regionId": "forest", "name": "Linh Thạch Sau Đền Cổ", "x": 0, "z": -332 },
+    { "id": "fi_4", "regionId": "forest", "name": "Linh Thạch Rìa Đông", "x": 115, "z": -255 },
+    { "id": "fi_5", "regionId": "forest", "name": "Linh Thạch Thung Lũng Bắc", "x": 75, "z": -365 }
+  ],
+  "forestEvents": [
+    {
+      "id": "ev_ambush_trail",
+      "name": "Phục Kích Bụi Rậm",
+      "x": -35,
+      "z": -175,
+      "triggerRadius": 12,
+      "rewardXp": 60,
+      "rewardShards": 1,
+      "enemies": [
+        { "type": "forest_ambusher", "count": 3 },
+        { "type": "ranged_caster", "count": 1 }
+      ]
+    },
+    {
+      "id": "ev_temple_defense",
+      "name": "Giải Vây Đền Rễ Cây",
+      "x": 0,
+      "z": -290,
+      "triggerRadius": 14,
+      "rewardXp": 80,
+      "rewardShards": 1,
+      "enemies": [
+        { "type": "forest_ambusher", "count": 4 },
+        { "type": "melee_rusher", "count": 2 }
+      ]
+    }
+  ]
+}

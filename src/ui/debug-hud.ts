@@ -16,6 +16,8 @@ export class DebugHud {
   private readonly drawCallsEl: HTMLElement;
   private readonly trianglesEl: HTMLElement;
   private readonly dprEl: HTMLElement;
+  private readonly chunksEl: HTMLElement;
+  private readonly geoEl: HTMLElement;
   private readonly qualityBtn: HTMLButtonElement;
   private readonly toggleBtn: HTMLButtonElement;
   private visible = true;
@@ -49,6 +51,14 @@ export class DebugHud {
           <span>DPR</span>
           <strong id="dbg-dpr">1.0</strong>
         </div>
+        <div class="metric-row">
+          <span>Chunks</span>
+          <strong id="dbg-chunks">0</strong>
+        </div>
+        <div class="metric-row">
+          <span>Geo GPU</span>
+          <strong id="dbg-geo">0</strong>
+        </div>
       </div>
     `;
 
@@ -59,10 +69,12 @@ export class DebugHud {
     const calls = this.container.querySelector<HTMLElement>('#dbg-calls');
     const tris = this.container.querySelector<HTMLElement>('#dbg-tris');
     const dpr = this.container.querySelector<HTMLElement>('#dbg-dpr');
+    const chunks = this.container.querySelector<HTMLElement>('#dbg-chunks');
+    const geo = this.container.querySelector<HTMLElement>('#dbg-geo');
     const qBtn = this.container.querySelector<HTMLButtonElement>('#btn-cycle-quality');
     const tBtn = this.container.querySelector<HTMLButtonElement>('#btn-toggle-debug');
 
-    if (!panel || !fps || !calls || !tris || !dpr || !qBtn || !tBtn) {
+    if (!panel || !fps || !calls || !tris || !dpr || !chunks || !geo || !qBtn || !tBtn) {
       throw new Error('Không khởi tạo được các phần tử Bảng Debug.');
     }
 
@@ -71,6 +83,8 @@ export class DebugHud {
     this.drawCallsEl = calls;
     this.trianglesEl = tris;
     this.dprEl = dpr;
+    this.chunksEl = chunks;
+    this.geoEl = geo;
     this.qualityBtn = qBtn;
     this.toggleBtn = tBtn;
 
@@ -101,7 +115,12 @@ export class DebugHud {
     });
   }
 
-  public updateMetrics(snapshot: FrameMetricsSnapshot, activeDpr: number): void {
+  public updateMetrics(
+    snapshot: FrameMetricsSnapshot,
+    activeDpr: number,
+    loadedChunks = 0,
+    gpuGeometries = 0
+  ): void {
     if (!this.visible) {
       return;
     }
@@ -111,6 +130,8 @@ export class DebugHud {
     this.drawCallsEl.textContent = `${snapshot.drawCalls}`;
     this.trianglesEl.textContent = snapshot.triangles.toLocaleString('vi-VN');
     this.dprEl.textContent = `${activeDpr}`;
+    this.chunksEl.textContent = `${loadedChunks}`;
+    this.geoEl.textContent = `${gpuGeometries}`;
   }
 
   public updateQualityTier(tier: QualityTier, autoDowngraded = false): void {

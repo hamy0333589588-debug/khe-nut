@@ -1,0 +1,63 @@
+{
+  "tia_chop_luot": {
+    "id": "tia_chop_luot",
+    "heroId": "loi_vu",
+    "slot": 1,
+    "name": "Tia Chớp Lướt",
+    "shortLabel": "Lướt",
+    "description": "Lao xuyên qua đội hình quái, gây sát thương điện và khựng nhẹ mục tiêu.",
+    "cooldown": 4.5,
+    "energyCost": 20,
+    "damage": 42,
+    "dashDistance": 9.5,
+    "dashDuration": 0.2,
+    "hitRadius": 2.3,
+    "knockback": 4.5
+  },
+  "xich_set": {
+    "id": "xich_set",
+    "heroId": "loi_vu",
+    "slot": 2,
+    "name": "Xích Sét",
+    "shortLabel": "Xích",
+    "description": "Phóng tia sét đánh trúng mục tiêu chính rồi nhảy lan tối đa 3 quái lân cận.",
+    "cooldown": 6.5,
+    "energyCost": 25,
+    "damage": 48,
+    "chainDecay": 0.78,
+    "maxTargets": 4,
+    "castRange": 13.0,
+    "chainRadius": 7.5
+  },
+  "luoi_dien": {
+    "id": "luoi_dien",
+    "heroId": "loi_vu",
+    "slot": 3,
+    "name": "Lưới Điện",
+    "shortLabel": "Lưới",
+    "description": "Giăng vùng từ trường điện làm chậm 45% tốc độ quái và rút máu liên tục trong 4 giây.",
+    "cooldown": 9.0,
+    "energyCost": 30,
+    "damagePerTick": 12,
+    "tickInterval": 0.5,
+    "duration": 4.0,
+    "radius": 5.2,
+    "slowFactor": 0.55
+  },
+  "bao_set": {
+    "id": "bao_set",
+    "heroId": "loi_vu",
+    "slot": 4,
+    "isUltimate": true,
+    "name": "Bão Sét",
+    "shortLabel": "BÃO",
+    "description": "Tuyệt chiêu: Triệu hồi cơn bão sấm giáng liên hoàn quanh Lôi Vũ trong 3.5 giây.",
+    "cooldown": 16.0,
+    "energyCost": 60,
+    "damagePerStrike": 34,
+    "strikeInterval": 0.42,
+    "duration": 3.5,
+    "radius": 8.0,
+    "knockback": 5.5
+  }
+}

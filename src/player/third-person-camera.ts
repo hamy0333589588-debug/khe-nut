@@ -22,6 +22,7 @@ export class ThirdPersonCamera {
   private yaw = 0; // Camera đặt phía +Z nhìn về hướng -Z (sau lưng nhân vật lúc khởi đầu)
   private pitch = 0.32;
   private currentDistance = DEFAULT_CAMERA_DISTANCE;
+  private shakeIntensity = 0;
 
   private readonly pivotPos = new THREE.Vector3(0, 1.55, 8);
   private readonly targetPivot = new THREE.Vector3();
@@ -46,6 +47,10 @@ export class ThirdPersonCamera {
   public applyLookDelta(deltaYaw: number, deltaPitch: number): void {
     this.yaw -= deltaYaw;
     this.pitch = clampCameraPitch(this.pitch + deltaPitch);
+  }
+
+  public addShake(intensity: number): void {
+    this.shakeIntensity = Math.min(0.45, Math.max(this.shakeIntensity, intensity));
   }
 
   public setAspect(aspect: number): void {
@@ -108,9 +113,18 @@ export class ThirdPersonCamera {
       this.currentDistance += (allowedDistance - this.currentDistance) * (1 - Math.exp(-9 * dt));
     }
 
-    const camX = this.pivotPos.x + dirX * this.currentDistance;
-    const camY = Math.max(0.28, this.pivotPos.y + dirY * this.currentDistance);
-    const camZ = this.pivotPos.z + dirZ * this.currentDistance;
+    let camX = this.pivotPos.x + dirX * this.currentDistance;
+    let camY = Math.max(0.28, this.pivotPos.y + dirY * this.currentDistance);
+    let camZ = this.pivotPos.z + dirZ * this.currentDistance;
+
+    if (this.shakeIntensity > 0.005) {
+      camX += (Math.random() - 0.5) * this.shakeIntensity;
+      camY += (Math.random() - 0.5) * this.shakeIntensity * 0.7;
+      camZ += (Math.random() - 0.5) * this.shakeIntensity;
+      this.shakeIntensity *= Math.exp(-16 * dt);
+    } else {
+      this.shakeIntensity = 0;
+    }
 
     this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(this.pivotPos.x, this.pivotPos.y + 0.08, this.pivotPos.z);

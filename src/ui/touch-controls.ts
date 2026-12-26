@@ -1,21 +1,48 @@
+export type CombatButtonAction =
+  | 'attack'
+  | 'dodge'
+  | 'jump'
+  | 'lock'
+  | 'skill1'
+  | 'skill2'
+  | 'skill3'
+  | 'ult';
+
 export interface ControlSnapshot {
   readonly moveX: number;
   readonly moveZ: number;
   readonly magnitude: number;
   readonly jumpPressed: boolean;
+  readonly attackPressed: boolean;
+  readonly dodgePressed: boolean;
+  readonly lockPressed: boolean;
+  readonly skill1Pressed: boolean;
+  readonly skill2Pressed: boolean;
+  readonly skill3Pressed: boolean;
+  readonly ultPressed: boolean;
   readonly lookDeltaYaw: number;
   readonly lookDeltaPitch: number;
 }
 
-/**
- * Chuẩn hóa tọa độ kéo ngón tay thành vector joystick [-1..1] có vùng chết (deadzone).
- */
+export interface AbilityButtonUiState {
+  readonly cooldownLeft: number;
+  readonly totalCooldown: number;
+  readonly enoughEnergy: boolean;
+  readonly activeHighlight?: boolean;
+}
+
 export function computeJoystickVector(
   dx: number,
   dy: number,
   maxRadius: number,
   deadzone = 0.08
-): { readonly moveX: number; readonly moveZ: number; readonly magnitude: number; readonly clampedDx: number; readonly clampedDy: number } {
+): {
+  readonly moveX: number;
+  readonly moveZ: number;
+  readonly magnitude: number;
+  readonly clampedDx: number;
+  readonly clampedDy: number;
+} {
   const safeMax = Math.max(10, maxRadius);
   const dist = Math.hypot(dx, dy);
   if (dist < 1e-4) {
@@ -47,21 +74,27 @@ export function computeJoystickVector(
   };
 }
 
+interface ButtonElements {
+  readonly btn: HTMLButtonElement;
+  readonly cdEl: HTMLElement | null;
+  readonly labelEl: HTMLElement | null;
+}
+
 /**
- * Giao diện điều khiển cảm ứng đa chạm cho Safari iPhone (Joystick trái + Vuốt camera phải + Nút Nhảy phải)
- * kèm điều khiển phụ bằng bàn phím WASD/Space và chuột trên máy tính.
+ * Điều khiển đa chạm iPhone (Joystick trái + Vuốt camera phải + 8 nút chiến đấu/hồi chiêu >= 44px)
+ * kèm điều khiển phụ trên máy tính.
  */
 export class TouchAndDesktopControls {
   private readonly hudRoot: HTMLElement;
   private readonly joystickZone: HTMLElement;
   private readonly joystickBase: HTMLElement;
   private readonly joystickKnob: HTMLElement;
-  private readonly jumpBtn: HTMLButtonElement;
+  private readonly buttons = new Map<CombatButtonAction, ButtonElements>();
 
   private joystickTouchId: number | null = null;
   private joystickOriginX = 0;
   private joystickOriginY = 0;
-  private readonly joystickMaxRadius = 48;
+  private readonly joystickMaxRadius = 46;
 
   private cameraTouchId: number | null = null;
   private lastCamX = 0;
@@ -71,11 +104,10 @@ export class TouchAndDesktopControls {
   private stickMoveZ = 0;
   private stickMagnitude = 0;
 
-  private pendingJump = false;
+  private readonly pendingActions = new Set<CombatButtonAction>();
   private pendingLookYaw = 0;
   private pendingLookPitch = 0;
 
-  // Hỗ trợ phụ trên máy tính (WASD + Chuột)
   private readonly keysDown = new Set<string>();
   private mouseDragging = false;
   private lastMouseX = 0;
@@ -83,8 +115,14 @@ export class TouchAndDesktopControls {
 
   private readonly touchSensitivity = 0.0054;
   private readonly mouseSensitivity = 0.0042;
+  private readonly onFirstInteraction?: (() => void) | undefined;
 
-  public constructor(parent: HTMLElement, interactionLayer: HTMLElement) {
+  public constructor(
+    parent: HTMLElement,
+    interactionLayer: HTMLElement,
+    onFirstInteraction?: () => void
+  ) {
+    this.onFirstInteraction = onFirstInteraction;
     this.hudRoot = document.createElement('div');
     this.hudRoot.className = 'controls-hud';
     this.hudRoot.innerHTML = `
@@ -94,10 +132,47 @@ export class TouchAndDesktopControls {
         </div>
       </div>
 
-      <div class="action-buttons-zone">
-        <button type="button" class="jump-btn" id="btn-jump" aria-label="Nhảy">
-          NHẢY
-        </button>
+      <div class="combat-cluster" aria-label="Cụm nút chiến đấu">
+        <div class="skill-arc-row">
+          <button type="button" class="cbtn cbtn-skill" data-action="skill1" aria-label="Tia Chớp Lướt">
+            <span class="cbtn-title">Lướt</span>
+            <span class="cbtn-sub">20E</span>
+            <span class="cbtn-cd"></span>
+          </button>
+          <button type="button" class="cbtn cbtn-skill" data-action="skill2" aria-label="Xích Sét">
+            <span class="cbtn-title">Xích</span>
+            <span class="cbtn-sub">25E</span>
+            <span class="cbtn-cd"></span>
+          </button>
+          <button type="button" class="cbtn cbtn-skill" data-action="skill3" aria-label="Lưới Điện">
+            <span class="cbtn-title">Lưới</span>
+            <span class="cbtn-sub">30E</span>
+            <span class="cbtn-cd"></span>
+          </button>
+          <button type="button" class="cbtn cbtn-ult" data-action="ult" aria-label="Tuyệt chiêu Bão Sét">
+            <span class="cbtn-title">BÃO</span>
+            <span class="cbtn-sub">60E</span>
+            <span class="cbtn-cd"></span>
+          </button>
+        </div>
+
+        <div class="core-action-row">
+          <button type="button" class="cbtn cbtn-lock" data-action="lock" aria-label="Khóa mục tiêu">
+            <span class="cbtn-title">Khóa</span>
+            <span class="cbtn-cd"></span>
+          </button>
+          <button type="button" class="cbtn cbtn-dodge" data-action="dodge" aria-label="Né hoặc Lướt trên không">
+            <span class="cbtn-title">Né</span>
+            <span class="cbtn-cd"></span>
+          </button>
+          <button type="button" class="cbtn cbtn-jump" data-action="jump" aria-label="Nhảy">
+            <span class="cbtn-title">Nhảy</span>
+            <span class="cbtn-cd"></span>
+          </button>
+          <button type="button" class="cbtn cbtn-attack" data-action="attack" aria-label="Đánh thường">
+            <span class="cbtn-title">ĐÁNH</span>
+          </button>
+        </div>
       </div>
     `;
     parent.appendChild(this.hudRoot);
@@ -105,21 +180,73 @@ export class TouchAndDesktopControls {
     const jZone = this.hudRoot.querySelector<HTMLElement>('#joystick-zone');
     const jBase = this.hudRoot.querySelector<HTMLElement>('#joystick-base');
     const jKnob = this.hudRoot.querySelector<HTMLElement>('#joystick-knob');
-    const jmpBtn = this.hudRoot.querySelector<HTMLButtonElement>('#btn-jump');
-
-    if (!jZone || !jBase || !jKnob || !jmpBtn) {
-      throw new Error('Không thể khởi tạo giao diện điều khiển cảm ứng.');
+    if (!jZone || !jBase || !jKnob) {
+      throw new Error('Không thể khởi tạo Joystick.');
     }
 
     this.joystickZone = jZone;
     this.joystickBase = jBase;
     this.joystickKnob = jKnob;
-    this.jumpBtn = jmpBtn;
+
+    const actionNames: CombatButtonAction[] = [
+      'attack',
+      'dodge',
+      'jump',
+      'lock',
+      'skill1',
+      'skill2',
+      'skill3',
+      'ult'
+    ];
+    for (const act of actionNames) {
+      const btn = this.hudRoot.querySelector<HTMLButtonElement>(`[data-action="${act}"]`);
+      if (!btn) continue;
+      this.buttons.set(act, {
+        btn,
+        cdEl: btn.querySelector<HTMLElement>('.cbtn-cd'),
+        labelEl: btn.querySelector<HTMLElement>('.cbtn-title')
+      });
+      this.bindActionButton(act, btn);
+    }
 
     this.bindJoystickEvents();
-    this.bindJumpEvents();
     this.bindCameraSwipeEvents(interactionLayer);
     this.bindDesktopEvents(interactionLayer);
+  }
+
+  private notifyInteraction(): void {
+    this.onFirstInteraction?.();
+  }
+
+  private bindActionButton(action: CombatButtonAction, btn: HTMLButtonElement): void {
+    btn.addEventListener(
+      'touchstart',
+      (e: TouchEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.notifyInteraction();
+        this.pendingActions.add(action);
+        btn.classList.add('is-pressed');
+      },
+      { passive: false }
+    );
+
+    const release = (e: TouchEvent): void => {
+      e.preventDefault();
+      btn.classList.remove('is-pressed');
+    };
+    btn.addEventListener('touchend', release, { passive: false });
+    btn.addEventListener('touchcancel', release, { passive: false });
+
+    btn.addEventListener('mousedown', (e: MouseEvent) => {
+      e.stopPropagation();
+      this.notifyInteraction();
+      this.pendingActions.add(action);
+      btn.classList.add('is-pressed');
+    });
+    window.addEventListener('mouseup', () => {
+      btn.classList.remove('is-pressed');
+    });
   }
 
   private bindJoystickEvents(): void {
@@ -128,12 +255,10 @@ export class TouchAndDesktopControls {
       (e: TouchEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        if (this.joystickTouchId !== null) {
-          return;
-        }
+        this.notifyInteraction();
+        if (this.joystickTouchId !== null) return;
         const touch = e.changedTouches[0];
         if (!touch) return;
-
         this.joystickTouchId = touch.identifier;
         const rect = this.joystickBase.getBoundingClientRect();
         this.joystickOriginX = rect.left + rect.width * 0.5;
@@ -159,7 +284,7 @@ export class TouchAndDesktopControls {
       { passive: false }
     );
 
-    const endJoystickTouch = (e: TouchEvent): void => {
+    const endJoystick = (e: TouchEvent): void => {
       if (this.joystickTouchId === null) return;
       for (let i = 0; i < e.changedTouches.length; i += 1) {
         const t = e.changedTouches[i];
@@ -169,16 +294,14 @@ export class TouchAndDesktopControls {
         }
       }
     };
-
-    window.addEventListener('touchend', endJoystickTouch, { passive: false });
-    window.addEventListener('touchcancel', endJoystickTouch, { passive: false });
+    window.addEventListener('touchend', endJoystick, { passive: false });
+    window.addEventListener('touchcancel', endJoystick, { passive: false });
   }
 
   private updateStickFromPoint(clientX: number, clientY: number): void {
     const dx = clientX - this.joystickOriginX;
     const dy = clientY - this.joystickOriginY;
     const vec = computeJoystickVector(dx, dy, this.joystickMaxRadius);
-
     this.stickMoveX = vec.moveX;
     this.stickMoveZ = vec.moveZ;
     this.stickMagnitude = vec.magnitude;
@@ -195,50 +318,16 @@ export class TouchAndDesktopControls {
     this.joystickBase.classList.remove('is-active', 'is-running');
   }
 
-  private bindJumpEvents(): void {
-    this.jumpBtn.addEventListener(
-      'touchstart',
-      (e: TouchEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.pendingJump = true;
-        this.jumpBtn.classList.add('is-pressed');
-      },
-      { passive: false }
-    );
-
-    const releaseBtn = (e: TouchEvent): void => {
-      e.preventDefault();
-      this.jumpBtn.classList.remove('is-pressed');
-    };
-    this.jumpBtn.addEventListener('touchend', releaseBtn, { passive: false });
-    this.jumpBtn.addEventListener('touchcancel', releaseBtn, { passive: false });
-
-    // Hỗ trợ click chuột vào nút Nhảy trên máy tính
-    this.jumpBtn.addEventListener('mousedown', (e: MouseEvent) => {
-      e.stopPropagation();
-      this.pendingJump = true;
-      this.jumpBtn.classList.add('is-pressed');
-    });
-    window.addEventListener('mouseup', () => {
-      this.jumpBtn.classList.remove('is-pressed');
-    });
-  }
-
   private bindCameraSwipeEvents(interactionLayer: HTMLElement): void {
     interactionLayer.addEventListener(
       'touchstart',
       (e: TouchEvent) => {
         e.preventDefault();
-        if (this.cameraTouchId !== null) {
-          return;
-        }
+        this.notifyInteraction();
+        if (this.cameraTouchId !== null) return;
         for (let i = 0; i < e.changedTouches.length; i += 1) {
           const t = e.changedTouches[i];
-          if (!t || t.identifier === this.joystickTouchId) {
-            continue;
-          }
-          // Ưu tiên nửa phải hoặc vùng trống ngoài joystick cho xoay camera
+          if (!t || t.identifier === this.joystickTouchId) continue;
           this.cameraTouchId = t.identifier;
           this.lastCamX = t.clientX;
           this.lastCamY = t.clientY;
@@ -268,7 +357,7 @@ export class TouchAndDesktopControls {
       { passive: false }
     );
 
-    const endCameraTouch = (e: TouchEvent): void => {
+    const endCam = (e: TouchEvent): void => {
       if (this.cameraTouchId === null) return;
       for (let i = 0; i < e.changedTouches.length; i += 1) {
         const t = e.changedTouches[i];
@@ -278,17 +367,26 @@ export class TouchAndDesktopControls {
         }
       }
     };
-
-    window.addEventListener('touchend', endCameraTouch, { passive: false });
-    window.addEventListener('touchcancel', endCameraTouch, { passive: false });
+    window.addEventListener('touchend', endCam, { passive: false });
+    window.addEventListener('touchcancel', endCam, { passive: false });
   }
 
   private bindDesktopEvents(interactionLayer: HTMLElement): void {
     window.addEventListener('keydown', (e: KeyboardEvent) => {
+      this.notifyInteraction();
       this.keysDown.add(e.code);
-      if (e.code === 'Space' && !e.repeat) {
-        this.pendingJump = true;
+      if (e.repeat) return;
+      if (e.code === 'Space') this.pendingActions.add('jump');
+      if (e.code === 'KeyJ' || e.code === 'KeyF') this.pendingActions.add('attack');
+      if (e.code === 'ShiftLeft' || e.code === 'KeyK') this.pendingActions.add('dodge');
+      if (e.code === 'KeyQ' || e.code === 'Tab') {
+        e.preventDefault();
+        this.pendingActions.add('lock');
       }
+      if (e.code === 'Digit1') this.pendingActions.add('skill1');
+      if (e.code === 'Digit2') this.pendingActions.add('skill2');
+      if (e.code === 'Digit3') this.pendingActions.add('skill3');
+      if (e.code === 'Digit4' || e.code === 'KeyR') this.pendingActions.add('ult');
     });
 
     window.addEventListener('keyup', (e: KeyboardEvent) => {
@@ -296,6 +394,7 @@ export class TouchAndDesktopControls {
     });
 
     interactionLayer.addEventListener('mousedown', (e: MouseEvent) => {
+      this.notifyInteraction();
       if (e.button !== 0 && e.button !== 2) return;
       this.mouseDragging = true;
       this.lastMouseX = e.clientX;
@@ -321,15 +420,50 @@ export class TouchAndDesktopControls {
     });
   }
 
+  /**
+   * Cập nhật thời gian hồi chiêu, trạng thái đủ năng lượng và chữ nút Né/Lướt trên không.
+   */
+  public updateButtonsUi(
+    states: Partial<Record<CombatButtonAction, AbilityButtonUiState>>,
+    isAirborne: boolean,
+    isLockedOn: boolean
+  ): void {
+    for (const [act, ui] of Object.entries(states) as Array<[CombatButtonAction, AbilityButtonUiState | undefined]>) {
+      if (!ui) continue;
+      const refs = this.buttons.get(act);
+      if (!refs) continue;
+
+      const onCd = ui.cooldownLeft > 0.05;
+      refs.btn.classList.toggle('is-cooldown', onCd);
+      refs.btn.classList.toggle('is-low-energy', !onCd && !ui.enoughEnergy);
+      refs.btn.classList.toggle('is-highlighted', Boolean(ui.activeHighlight));
+
+      if (refs.cdEl) {
+        refs.cdEl.textContent = onCd ? `${ui.cooldownLeft.toFixed(1)}` : '';
+      }
+    }
+
+    const dodgeRefs = this.buttons.get('dodge');
+    if (dodgeRefs?.labelEl) {
+      dodgeRefs.labelEl.textContent = isAirborne ? 'Lướt K.' : 'Né';
+    }
+    const lockRefs = this.buttons.get('lock');
+    if (lockRefs) {
+      lockRefs.btn.classList.toggle('is-highlighted', isLockedOn);
+    }
+  }
+
   public resetAll(): void {
     this.resetJoystick();
     this.cameraTouchId = null;
     this.mouseDragging = false;
     this.keysDown.clear();
-    this.pendingJump = false;
+    this.pendingActions.clear();
     this.pendingLookYaw = 0;
     this.pendingLookPitch = 0;
-    this.jumpBtn.classList.remove('is-pressed');
+    for (const refs of this.buttons.values()) {
+      refs.btn.classList.remove('is-pressed');
+    }
   }
 
   public consumeSnapshot(): ControlSnapshot {
@@ -337,7 +471,6 @@ export class TouchAndDesktopControls {
     let moveZ = this.stickMoveZ;
     let magnitude = this.stickMagnitude;
 
-    // Nếu không kéo joystick cảm ứng, kiểm tra phím WASD / Mũi tên trên máy tính
     if (magnitude === 0 && this.keysDown.size > 0) {
       let kx = 0;
       let kz = 0;
@@ -348,10 +481,7 @@ export class TouchAndDesktopControls {
 
       const kLen = Math.hypot(kx, kz);
       if (kLen > 0) {
-        const walkMod =
-          this.keysDown.has('ShiftLeft') ||
-          this.keysDown.has('ShiftRight') ||
-          this.keysDown.has('AltLeft');
+        const walkMod = this.keysDown.has('AltLeft');
         const speedMag = walkMod ? 0.45 : 1.0;
         moveX = (kx / kLen) * speedMag;
         moveZ = (kz / kLen) * speedMag;
@@ -363,12 +493,19 @@ export class TouchAndDesktopControls {
       moveX,
       moveZ,
       magnitude,
-      jumpPressed: this.pendingJump,
+      jumpPressed: this.pendingActions.has('jump'),
+      attackPressed: this.pendingActions.has('attack'),
+      dodgePressed: this.pendingActions.has('dodge'),
+      lockPressed: this.pendingActions.has('lock'),
+      skill1Pressed: this.pendingActions.has('skill1'),
+      skill2Pressed: this.pendingActions.has('skill2'),
+      skill3Pressed: this.pendingActions.has('skill3'),
+      ultPressed: this.pendingActions.has('ult'),
       lookDeltaYaw: this.pendingLookYaw,
       lookDeltaPitch: this.pendingLookPitch
     };
 
-    this.pendingJump = false;
+    this.pendingActions.clear();
     this.pendingLookYaw = 0;
     this.pendingLookPitch = 0;
     return snap;

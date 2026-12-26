@@ -5,18 +5,17 @@ if (!appRoot) {
   throw new Error('Không tìm thấy phần tử #app để khởi chạy Khe Nứt.');
 }
 
-// Hiển thị màn hình chờ tức thì (< 5 KB) trên Safari iPhone trong khi nạp Three.js & Rapier WASM
 appRoot.innerHTML = `
   <div class="game-stage">
     <div class="loading-overlay">
       <div class="loading-title">KHE NỨT</div>
-      <div class="loading-sub">Đang tải động cơ 3D & khu phố Tân Cảng...</div>
+      <div class="loading-sub">Đang tải Lôi Vũ & Khu phố Tân Cảng...</div>
     </div>
   </div>
 `;
 
-void import('./core/stage2-engine')
-  .then(({ mountStage2Game }) => mountStage2Game(appRoot))
+void import('./core/stage3-engine')
+  .then(({ mountStage3Game }) => mountStage3Game(appRoot))
   .catch((err: unknown) => {
     const sub = appRoot.querySelector<HTMLElement>('.loading-sub');
     if (sub) {

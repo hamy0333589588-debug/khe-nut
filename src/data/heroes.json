@@ -1,0 +1,68 @@
+{
+  "loi_vu": {
+    "id": "loi_vu",
+    "name": "Lôi Vũ",
+    "title": "Tia Chớp Tân Cảng",
+    "element": "electric",
+    "maxHp": 160,
+    "maxEnergy": 100,
+    "energyRegenPerSec": 7.5,
+    "walkSpeed": 4.2,
+    "runSpeed": 9.4,
+    "jumpVelocity": 8.2,
+    "dodge": {
+      "speed": 17.5,
+      "duration": 0.22,
+      "invulnDuration": 0.26,
+      "cooldown": 0.85,
+      "energyCost": 0
+    },
+    "airDash": {
+      "speed": 19.5,
+      "duration": 0.24,
+      "cooldown": 1.4,
+      "energyCost": 12
+    },
+    "basicCombo": [
+      {
+        "step": 1,
+        "name": "Chém Chớp",
+        "damage": 18,
+        "range": 2.9,
+        "arcDeg": 125,
+        "duration": 0.24,
+        "hitTime": 0.08,
+        "lunge": 2.5,
+        "energyGain": 6,
+        "knockback": 2.0,
+        "hitStop": 0.025
+      },
+      {
+        "step": 2,
+        "name": "Đạp Sét Xoay",
+        "damage": 24,
+        "range": 3.1,
+        "arcDeg": 155,
+        "duration": 0.28,
+        "hitTime": 0.1,
+        "lunge": 3.2,
+        "energyGain": 8,
+        "knockback": 3.2,
+        "hitStop": 0.03
+      },
+      {
+        "step": 3,
+        "name": "Xung Kích Hồ Quang",
+        "damage": 36,
+        "range": 3.6,
+        "arcDeg": 200,
+        "duration": 0.38,
+        "hitTime": 0.14,
+        "lunge": 4.5,
+        "energyGain": 12,
+        "knockback": 6.5,
+        "hitStop": 0.048
+      }
+    ]
+  }
+}

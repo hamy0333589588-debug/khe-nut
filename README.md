@@ -5,12 +5,16 @@ Game hành động siêu anh hùng 3D thế giới mở góc nhìn thứ ba trê
 - **Link chơi trực tiếp (Vercel Hobby):** https://khe-nut-zeta.vercel.app/
 - **Kho mã nguồn GitHub:** https://github.com/hamy0333589588-debug/khe-nut
 
-## Trạng thái hiện tại — Giai đoạn 2
-- **Nhân vật tạm 3D (`src/player/hero-avatar.ts`, `src/player/character-controller.ts`):** Đứng, đi bộ, chạy, nhảy, rơi & nhún tiếp đất mượt mà trên vật lý Rapier (`KinematicCharacterController`, tự bước lên vỉa hè `0.16m`, không lọt xuống đất).
-- **Camera góc nhìn thứ ba (`src/player/third-person-camera.ts`):** Vuốt nửa phải màn hình để xoay mượt, chống xuyên tường bằng phép quét cầu vật lý (`castShape`).
-- **Đa chạm iPhone (`src/ui/touch-controls.ts`):** Joystick ảo bên trái + nút Nhảy bên phải (`78×78 px`) + vuốt xoay camera dùng 2–3 ngón cùng lúc; hỗ trợ phụ `WASD` + `Space` + kéo chuột trên máy tính.
-- **Khu phố Tân Cảng `200 × 200 m` (`src/world/city-district.ts`):** Mặt đường, vạch kẻ, vỉa hè, quảng trường bậc thang, **18 tòa nhà**, **36 đèn đường**, **40 cây xanh** gộp bằng `InstancedMesh` siêu nhẹ kèm đầy đủ va chạm Rapier.
-- **Bảng Debug & 3 mức đồ họa (`src/ui/debug-hud.ts`, `src/core/quality.ts`):** Hiện trực tiếp **FPS, Draw calls, Số tam giác, DPR**, đổi nhanh mức đồ họa `Thấp / Trung / Cao` (mặc định iPhone X vào mức `Thấp` `DPR 1.0`), tự hạ mức khi FPS thấp.
+## Trạng thái hiện tại — Giai đoạn 3
+- **Anh hùng Lôi Vũ (`src/player/hero-avatar.ts`, `src/core/stage3-engine.ts`):**
+  - Đánh thường combo 3 đòn (*Chém Chớp → Đạp Sét Xoay → Xung Kích Hồ Quang*).
+  - 3 Skill: **Tia Chớp Lướt**, **Xích Sét**, **Lưới Điện**; Tuyệt chiêu: **Bão Sét**.
+  - Di chuyển riêng: **Lướt trên không** (khi đang nhảy), **Né** (có khung hình bất tử) và **Khóa mục tiêu**.
+  - Thanh Máu, Năng lượng, Cấp độ/EXP và đếm ngược hồi chiêu trực tiếp trên từng nút bấm.
+- **2 loại quái (`src/enemies/enemy-manager.ts`):** *Kẻ Xung Kích Khe Nứt* (cận chiến) và *Pháp Sư Hư Không* (bắn xa giữ khoảng cách, đạn né được), đều có vòng/tia đỏ báo trước đòn đánh, tối đa 8 con cùng lúc.
+- **Nhiệm vụ "Khe Nứt Đầu Tiên" (`src/quests/first-rift-quest.ts`):** Nói chuyện với Bác Tư → Đến Quảng trường → Đánh 3 đợt quái (thua chơi lại từ đợt hiện tại) → Đóng Khe Nứt → Nhận thưởng.
+- **Lưu game (`src/save/save-system.ts`):** Tự động lưu vào `localStorage` kèm xuất và nhập file `.json`.
+- **Dữ liệu JSON (`src/data/`):** Toàn bộ chỉ số Lôi Vũ, skill, quái và nhiệm vụ nằm trong `heroes.json`, `skills.json`, `enemies.json`, `quests.json`.
 
 ## Lệnh phát triển & kiểm thử
 ```bash

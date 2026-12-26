@@ -1,0 +1,55 @@
+{
+  "khe_nut_dau_tien": {
+    "id": "khe_nut_dau_tien",
+    "title": "Khe Nứt Đầu Tiên",
+    "description": "Khe nứt bất ngờ mở ra giữa Quảng trường Tân Cảng. Hãy giải cứu khu phố!",
+    "npc": {
+      "name": "Bác Tư (Thợ Cáp Treo)",
+      "x": -4,
+      "z": 16,
+      "interactRadius": 3.6,
+      "dialogue": [
+        "Lôi Vũ! May quá có cậu ở đây!",
+        "Một Khe Nứt tím vừa xé toạc giữa Quảng trường Trung tâm, quái vật đang tràn ra!",
+        "Hãy chạy thẳng tới Quảng trường, dọn sạch 3 đợt quái rồi đóng Khe Nứt lại giúp bà con!"
+      ]
+    },
+    "rift": {
+      "x": 0,
+      "z": -19,
+      "arrivalRadius": 12.0,
+      "closeRadius": 4.2
+    },
+    "waves": [
+      {
+        "wave": 1,
+        "label": "Đợt 1/3: Quái tiên phong",
+        "spawns": [
+          { "type": "melee_rusher", "count": 4 },
+          { "type": "ranged_caster", "count": 1 }
+        ]
+      },
+      {
+        "wave": 2,
+        "label": "Đợt 2/3: Đợt phản công",
+        "spawns": [
+          { "type": "melee_rusher", "count": 4 },
+          { "type": "ranged_caster", "count": 2 }
+        ]
+      },
+      {
+        "wave": 3,
+        "label": "Đợt 3/3: Tổng lực Khe Nứt",
+        "spawns": [
+          { "type": "melee_rusher", "count": 5 },
+          { "type": "ranged_caster", "count": 3 }
+        ]
+      }
+    ],
+    "rewards": {
+      "xp": 150,
+      "upgradeShards": 3,
+      "title": "Người Bảo Vệ Tân Cảng"
+    }
+  }
+}

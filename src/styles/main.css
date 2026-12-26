@@ -64,58 +64,47 @@ body,
   touch-action: none;
 }
 
-/* Lớp HUD chừa tai thỏ iPhone X, Dynamic Island và thanh Home */
 .ui-safe-layer {
   position: absolute;
   inset: 0;
   z-index: 10;
   pointer-events: none;
   padding-top: max(8px, var(--safe-top));
-  padding-right: max(16px, var(--safe-right));
-  padding-bottom: max(12px, var(--safe-bottom));
-  padding-left: max(16px, var(--safe-left));
+  padding-right: max(14px, var(--safe-right));
+  padding-bottom: max(10px, var(--safe-bottom));
+  padding-left: max(14px, var(--safe-left));
 }
 
 .stage-banner {
-  position: absolute;
-  top: max(10px, var(--safe-top));
-  right: max(16px, var(--safe-right));
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(11, 16, 32, 0.62);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #e0f2fe;
-  letter-spacing: 0.02em;
-  pointer-events: none;
+  display: none;
 }
 
 /* Bảng Debug góc trên bên trái */
 .debug-hud {
   position: absolute;
   top: max(8px, var(--safe-top));
-  left: max(16px, var(--safe-left));
+  left: max(14px, var(--safe-left));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   pointer-events: auto;
+  z-index: 20;
 }
 
 .debug-top-actions {
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 .hud-chip-btn {
   min-height: 44px;
-  min-width: 96px;
-  padding: 6px 12px;
+  min-width: 84px;
+  padding: 5px 10px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 23, 42, 0.76);
+  background: rgba(15, 23, 42, 0.78);
   color: var(--text-main);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
   touch-action: none;
@@ -134,12 +123,12 @@ body,
   background: rgba(11, 16, 32, 0.74);
   border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 10px;
-  padding: 7px 11px;
-  min-width: 158px;
+  padding: 6px 10px;
+  min-width: 146px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 0.76rem;
+  gap: 2px;
+  font-size: 0.72rem;
 }
 
 .debug-metrics-panel.is-hidden {
@@ -150,7 +139,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   color: var(--text-muted);
 }
 
@@ -159,19 +148,151 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-.dbg-good {
-  color: var(--status-ok) !important;
+.dbg-good { color: var(--status-ok) !important; }
+.dbg-warn { color: var(--status-warn) !important; }
+.dbg-bad { color: var(--status-err) !important; }
+
+/* HUD Máu, Năng lượng & Nhiệm vụ */
+.combat-hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.dbg-warn {
-  color: var(--status-warn) !important;
+.hero-bars-card {
+  position: absolute;
+  top: max(8px, var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(230px, 34vw);
+  background: rgba(11, 16, 32, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 10px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.dbg-bad {
-  color: var(--status-err) !important;
+.hero-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 800;
 }
 
-/* Cụm điều khiển cảm ứng dưới đáy: Joystick trái + Nút Nhảy phải */
+.hero-badge {
+  color: var(--accent-rift);
+  letter-spacing: 0.04em;
+}
+
+.hero-level {
+  color: var(--accent-gold);
+}
+
+.bar-track {
+  position: relative;
+  height: 15px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.bar-track-sm {
+  height: 12px;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.1s linear;
+}
+
+.bar-hp {
+  background: linear-gradient(90deg, #ef4444, #22c55e);
+}
+
+.bar-en {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.bar-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.quest-tracker-card {
+  position: absolute;
+  top: max(8px, var(--safe-top));
+  right: max(124px, calc(var(--safe-right) + 114px));
+  max-width: min(230px, 32vw);
+  background: rgba(11, 16, 32, 0.78);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-radius: 10px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.quest-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.quest-sub {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.quest-action-btn {
+  min-height: 44px;
+  margin-top: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent-gold);
+  color: #0b1020;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.quest-action-btn.is-hidden {
+  display: none;
+}
+
+.settings-gear-btn {
+  position: absolute;
+  top: max(8px, var(--safe-top));
+  right: max(14px, var(--safe-right));
+  min-height: 44px;
+  min-width: 96px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.8);
+  color: var(--text-main);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* Joystick trái & Cụm nút chiến đấu phải */
 .controls-hud {
   position: absolute;
   inset: 0;
@@ -180,10 +301,10 @@ body,
 
 .joystick-zone {
   position: absolute;
-  left: max(18px, calc(var(--safe-left) + 8px));
-  bottom: max(16px, calc(var(--safe-bottom) + 6px));
-  width: 156px;
-  height: 156px;
+  left: max(14px, calc(var(--safe-left) + 6px));
+  bottom: max(12px, calc(var(--safe-bottom) + 4px));
+  width: 146px;
+  height: 146px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -192,15 +313,14 @@ body,
 }
 
 .joystick-base {
-  width: 126px;
-  height: 126px;
+  width: 118px;
+  height: 118px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(15, 23, 42, 0.38) 0%, rgba(15, 23, 42, 0.68) 100%);
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.36) 0%, rgba(15, 23, 42, 0.7) 100%);
   border: 2px solid rgba(255, 255, 255, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.12s ease;
 }
 
 .joystick-base.is-active {
@@ -209,53 +329,264 @@ body,
 
 .joystick-base.is-running {
   border-color: rgba(250, 204, 21, 0.95);
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
 }
 
 .joystick-knob {
-  width: 54px;
-  height: 54px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
-  border: 2px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.82);
   will-change: transform;
 }
 
-.action-buttons-zone {
+.combat-cluster {
   position: absolute;
-  right: max(24px, calc(var(--safe-right) + 12px));
-  bottom: max(24px, calc(var(--safe-bottom) + 10px));
+  right: max(14px, calc(var(--safe-right) + 6px));
+  bottom: max(12px, calc(var(--safe-bottom) + 4px));
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
   pointer-events: auto;
 }
 
-.jump-btn {
-  width: 78px;
-  height: 78px;
-  min-width: 44px;
-  min-height: 44px;
+.skill-arc-row,
+.core-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cbtn {
+  position: relative;
+  min-width: 48px;
+  min-height: 48px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
-  border: 2.5px solid rgba(250, 204, 21, 0.9);
-  background: radial-gradient(circle at 35% 30%, rgba(56, 189, 248, 0.92), rgba(3, 105, 161, 0.92));
-  color: #ffffff;
-  font-size: 0.86rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(125, 211, 252, 0.75);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   touch-action: none;
+  overflow: hidden;
 }
 
-.jump-btn.is-pressed {
-  transform: scale(0.92);
-  background: radial-gradient(circle at 35% 30%, #facc15, #eab308);
-  color: #0b1020;
+.cbtn-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.05;
 }
 
-/* Màn hình tải & thông báo khôi phục WebGL */
+.cbtn-sub {
+  font-size: 0.58rem;
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+.cbtn-ult {
+  border-color: rgba(250, 204, 21, 0.9);
+  background: linear-gradient(145deg, rgba(161, 98, 7, 0.88), rgba(15, 23, 42, 0.9));
+}
+
+.cbtn-ult .cbtn-sub {
+  color: #fef08a;
+}
+
+.cbtn-attack {
+  width: 66px;
+  height: 66px;
+  border-width: 2.5px;
+  border-color: #38bdf8;
+  background: radial-gradient(circle at 35% 30%, #0ea5e9, #0369a1);
+}
+
+.cbtn-attack .cbtn-title {
+  font-size: 0.84rem;
+}
+
+.cbtn-jump {
+  width: 52px;
+  height: 52px;
+  border-color: rgba(74, 222, 128, 0.85);
+}
+
+.cbtn-dodge {
+  width: 52px;
+  height: 52px;
+  border-color: rgba(56, 189, 248, 0.85);
+}
+
+.cbtn-lock {
+  width: 46px;
+  height: 46px;
+  border-color: rgba(203, 213, 225, 0.65);
+}
+
+.cbtn.is-highlighted {
+  border-color: #facc15;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+}
+
+.cbtn.is-pressed {
+  transform: scale(0.91);
+}
+
+.cbtn.is-low-energy {
+  opacity: 0.55;
+}
+
+.cbtn-cd {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.78);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #facc15;
+}
+
+.cbtn.is-cooldown .cbtn-cd {
+  display: flex;
+}
+
+/* Số sát thương nổi */
+.damage-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dmg-num {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 0.95rem;
+  font-weight: 900;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+  will-change: transform, opacity;
+  margin-left: -14px;
+}
+
+.dmg-normal { color: #ffffff; }
+.dmg-skill { color: #38bdf8; font-size: 1.15rem; }
+.dmg-hurt { color: #ef4444; font-size: 1.05rem; }
+.dmg-num.is-hidden { display: none; }
+
+/* Modal hộp thoại / kết quả / cài đặt */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(2, 6, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.modal-backdrop.is-hidden {
+  display: none;
+}
+
+.modal-card {
+  width: min(420px, 92vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #151e36;
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.modal-body {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.modal-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.modal-btn.is-hidden {
+  display: none;
+}
+
+.modal-btn-primary {
+  background: var(--accent-rift);
+  color: #071121;
+  border-color: transparent;
+}
+
+.modal-btn-danger {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  padding: 4px 0;
+}
+
+.toggle-row input {
+  width: 22px;
+  height: 22px;
+}
+
+.save-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.save-actions-grid .modal-btn-danger {
+  grid-column: span 2;
+}
+
+.save-status-msg {
+  font-size: 0.78rem;
+  color: #86efac;
+}
+
+/* Màn hình tải & thông báo khôi phục WebGL & Xoay ngang */
 .loading-overlay {
   position: absolute;
   inset: 0;
@@ -270,22 +601,9 @@ body,
   gap: 10px;
 }
 
-.loading-overlay.is-hidden {
-  display: none;
-}
-
-.loading-title {
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: var(--accent-rift);
-}
-
-.loading-sub {
-  max-width: 420px;
-  font-size: 0.88rem;
-  color: var(--text-muted);
-  line-height: 1.45;
-}
+.loading-overlay.is-hidden { display: none; }
+.loading-title { font-size: 1.2rem; font-weight: 800; color: var(--accent-rift); }
+.loading-sub { max-width: 420px; font-size: 0.88rem; color: var(--text-muted); line-height: 1.45; }
 
 .context-lost-banner {
   position: absolute;
@@ -301,12 +619,8 @@ body,
   font-weight: 700;
   color: var(--accent-gold);
 }
+.context-lost-banner.is-hidden { display: none; }
 
-.context-lost-banner.is-hidden {
-  display: none;
-}
-
-/* Màn hình nhắc xoay ngang khi cầm dọc trên iPhone */
 .portrait-overlay {
   position: fixed;
   inset: 0;
@@ -320,11 +634,7 @@ body,
   text-align: center;
   gap: 14px;
 }
-
-.portrait-overlay.is-visible {
-  display: flex;
-}
-
+.portrait-overlay.is-visible { display: flex; }
 .rotate-badge {
   width: 68px;
   height: 68px;
@@ -336,16 +646,5 @@ body,
   font-size: 1.9rem;
   color: var(--accent-gold);
 }
-
-.portrait-title {
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: var(--accent-gold);
-}
-
-.portrait-desc {
-  max-width: 300px;
-  font-size: 0.92rem;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
+.portrait-title { font-size: 1.25rem; font-weight: 800; color: var(--accent-gold); }
+.portrait-desc { max-width: 300px; font-size: 0.92rem; line-height: 1.45; color: var(--text-muted); }

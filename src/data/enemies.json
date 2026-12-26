@@ -1,0 +1,35 @@
+{
+  "melee_rusher": {
+    "id": "melee_rusher",
+    "name": "Kẻ Xung Kích Khe Nứt",
+    "kind": "melee",
+    "maxHp": 75,
+    "moveSpeed": 4.8,
+    "damage": 14,
+    "attackRange": 2.1,
+    "telegraphDuration": 0.65,
+    "attackCooldown": 1.35,
+    "hitRadius": 2.25,
+    "xpReward": 20,
+    "colorHex": "#9333ea",
+    "accentHex": "#f43f5e"
+  },
+  "ranged_caster": {
+    "id": "ranged_caster",
+    "name": "Pháp Sư Hư Không",
+    "kind": "ranged",
+    "maxHp": 55,
+    "moveSpeed": 3.5,
+    "preferredMinDist": 7.5,
+    "preferredMaxDist": 13.5,
+    "damage": 16,
+    "attackRange": 16.0,
+    "telegraphDuration": 0.78,
+    "attackCooldown": 2.1,
+    "projectileSpeed": 13.5,
+    "projectileRadius": 0.42,
+    "xpReward": 25,
+    "colorHex": "#06b6d4",
+    "accentHex": "#facc15"
+  }
+}

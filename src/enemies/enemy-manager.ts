@@ -52,6 +52,12 @@ export interface EnemyUpdateEvents {
   readonly killedEnemies: Array<{ readonly id: string; readonly xp: number; readonly x: number; readonly y: number; readonly z: number }>;
 }
 
+export interface StoneBarrierObstacle {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
 /**
  * Quản lý quái vật (tối đa 8 con cùng lúc) và đạn bắn xa bằng Object Pool
  * để giữ FPS ổn định >= 30 trên iPhone X.
@@ -326,7 +332,8 @@ export class EnemyManager {
     playerZ: number,
     playerInvulnerable: boolean,
     cameraYaw: number,
-    lockedTargetId: string | null
+    lockedTargetId: string | null,
+    barrier: StoneBarrierObstacle | null = null
   ): EnemyUpdateEvents {
     let playerDamaged = 0;
     const killedEnemies: EnemyUpdateEvents['killedEnemies'] = [];
@@ -470,7 +477,16 @@ export class EnemyManager {
         }
       }
 
-      // Giữ quái trong khu vực Quảng trường & đường phố an toàn
+      // Giữ quái trong khu vực Quảng trường & đẩy ra nếu chạm Tường Đá của Thạch Giáp
+      if (barrier) {
+        const bx = e.x - barrier.x;
+        const bz = e.z - barrier.z;
+        const bDist = Math.hypot(bx, bz) || 0.01;
+        if (bDist < barrier.radius) {
+          e.x = barrier.x + (bx / bDist) * barrier.radius;
+          e.z = barrier.z + (bz / bDist) * barrier.radius;
+        }
+      }
       e.x = Math.max(-34, Math.min(34, e.x));
       e.z = Math.max(-34, Math.min(34, e.z));
 
@@ -499,8 +515,14 @@ export class EnemyManager {
 
       const hitDist = Math.hypot(p.x - playerX, p.z - playerZ);
       const hitPlayer = hitDist <= p.radius + 0.42 && playerY < 1.85;
+      const hitBarrier =
+        barrier !== null && Math.hypot(p.x - barrier.x, p.z - barrier.z) <= barrier.radius;
 
-      if (hitPlayer) {
+      if (hitBarrier) {
+        p.active = false;
+        this.dummy.position.set(0, -50, 0);
+        this.dummy.scale.set(0, 0, 0);
+      } else if (hitPlayer) {
         if (!playerInvulnerable) {
           playerDamaged += p.damage;
         }

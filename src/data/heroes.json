@@ -3,6 +3,7 @@
     "id": "loi_vu",
     "name": "Lôi Vũ",
     "title": "Tia Chớp Tân Cảng",
+    "roleLabel": "Tốc độ • Sát thương điện",
     "element": "electric",
     "maxHp": 160,
     "maxEnergy": 100,
@@ -62,6 +63,75 @@
         "energyGain": 12,
         "knockback": 6.5,
         "hitStop": 0.048
+      }
+    ]
+  },
+  "thach_giap": {
+    "id": "thach_giap",
+    "name": "Thạch Giáp",
+    "title": "Hộ Pháp Bazan",
+    "roleLabel": "Đỡ đòn • Chậm mà mạnh",
+    "element": "earth",
+    "maxHp": 260,
+    "maxEnergy": 100,
+    "energyRegenPerSec": 6.5,
+    "walkSpeed": 3.1,
+    "runSpeed": 6.8,
+    "jumpVelocity": 7.6,
+    "dodge": {
+      "speed": 13.0,
+      "duration": 0.24,
+      "invulnDuration": 0.28,
+      "cooldown": 1.05,
+      "energyCost": 0
+    },
+    "superJump": {
+      "minChargeSec": 0.16,
+      "maxChargeSec": 0.85,
+      "maxVelocity": 16.5,
+      "slamRadius": 5.5,
+      "slamDamage": 34,
+      "slamKnockback": 8.0
+    },
+    "basicCombo": [
+      {
+        "step": 1,
+        "name": "Đấm Đá Tảng",
+        "damage": 26,
+        "range": 3.0,
+        "arcDeg": 135,
+        "duration": 0.32,
+        "hitTime": 0.12,
+        "lunge": 1.8,
+        "energyGain": 8,
+        "knockback": 3.6,
+        "hitStop": 0.032
+      },
+      {
+        "step": 2,
+        "name": "Quét Găng Bazan",
+        "damage": 34,
+        "range": 3.3,
+        "arcDeg": 175,
+        "duration": 0.36,
+        "hitTime": 0.14,
+        "lunge": 2.2,
+        "energyGain": 10,
+        "knockback": 5.0,
+        "hitStop": 0.038
+      },
+      {
+        "step": 3,
+        "name": "Dậm Nứt Đất",
+        "damage": 50,
+        "range": 4.2,
+        "arcDeg": 240,
+        "duration": 0.46,
+        "hitTime": 0.18,
+        "lunge": 2.8,
+        "energyGain": 14,
+        "knockback": 8.5,
+        "hitStop": 0.058
       }
     ]
   }

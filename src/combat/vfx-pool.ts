@@ -19,6 +19,14 @@ interface BoltEffect {
   maxAge: number;
 }
 
+interface PillarEffect {
+  readonly mesh: THREE.Mesh;
+  active: boolean;
+  age: number;
+  maxAge: number;
+  targetHeight: number;
+}
+
 interface SparkState {
   active: boolean;
   age: number;
@@ -32,27 +40,30 @@ interface SparkState {
   scale: number;
 }
 
-const MAX_RINGS = 12;
+const MAX_RINGS = 14;
 const MAX_BOLTS = 16;
+const MAX_PILLARS = 8;
 const MAX_SPARKS = 48;
 
 /**
- * Hệ thống hiệu ứng điện & vòng tròn cảnh báo dùng Object Pooling + 1 InstancedMesh duy nhất
- * để giữ Draw calls thấp tối đa trên iPhone X.
+ * Hệ thống hiệu ứng chiến đấu dùng Object Pooling + 1 InstancedMesh cho hạt,
+ * dùng chung cho Lôi Vũ (điện) và Thạch Giáp (cột đá, sóng chấn động đất).
  */
 export class ElectricVfxPool {
   public readonly group = new THREE.Group();
 
   private readonly rings: RingEffect[] = [];
   private readonly bolts: BoltEffect[] = [];
+  private readonly pillars: PillarEffect[] = [];
   private readonly sparks: SparkState[] = [];
   private readonly sparkMesh: THREE.InstancedMesh;
+  private readonly sparkMat: THREE.MeshBasicMaterial;
   private readonly sparkDummy = new THREE.Object3D();
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
 
   public constructor() {
-    this.group.name = 'ElectricVfxPool';
+    this.group.name = 'CombatVfxPool';
 
     const ringGeo = new THREE.RingGeometry(0.68, 1.0, 20);
     ringGeo.rotateX(-Math.PI / 2);
@@ -82,7 +93,7 @@ export class ElectricVfxPool {
     }
 
     for (let i = 0; i < MAX_BOLTS; i += 1) {
-      const positions = new Float32Array(5 * 3); // 5 điểm gấp khúc tạo tia sét
+      const positions = new Float32Array(5 * 3);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       this.geometries.push(geo);
@@ -108,11 +119,31 @@ export class ElectricVfxPool {
       });
     }
 
+    // Cột đá Núi Lở của Thạch Giáp (pooled)
+    const pillarGeo = new THREE.ConeGeometry(0.85, 3.6, 5);
+    pillarGeo.translate(0, 1.8, 0);
+    const pillarMat = new THREE.MeshLambertMaterial({ color: 0x78716c });
+    this.geometries.push(pillarGeo);
+    this.materials.push(pillarMat);
+
+    for (let i = 0; i < MAX_PILLARS; i += 1) {
+      const mesh = new THREE.Mesh(pillarGeo, pillarMat);
+      mesh.visible = false;
+      this.group.add(mesh);
+      this.pillars.push({
+        mesh,
+        active: false,
+        age: 0,
+        maxAge: 1.4,
+        targetHeight: 1.0
+      });
+    }
+
     const sparkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
-    const sparkMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+    this.sparkMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
     this.geometries.push(sparkGeo);
-    this.materials.push(sparkMat);
-    this.sparkMesh = new THREE.InstancedMesh(sparkGeo, sparkMat, MAX_SPARKS);
+    this.materials.push(this.sparkMat);
+    this.sparkMesh = new THREE.InstancedMesh(sparkGeo, this.sparkMat, MAX_SPARKS);
     this.sparkMesh.frustumCulled = false;
     this.group.add(this.sparkMesh);
 
@@ -160,6 +191,25 @@ export class ElectricVfxPool {
     slot.mesh.visible = true;
   }
 
+  public spawnRockPillar(
+    x: number,
+    y: number,
+    z: number,
+    heightScale = 1.0,
+    durationSec = 1.5
+  ): void {
+    const slot = this.pillars.find((p) => !p.active) ?? this.pillars[0];
+    if (!slot) return;
+    slot.active = true;
+    slot.age = 0;
+    slot.maxAge = durationSec;
+    slot.targetHeight = heightScale;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.y = Math.random() * Math.PI * 2;
+    slot.mesh.scale.set(1, 0.05, 1);
+    slot.mesh.visible = true;
+  }
+
   public spawnLightningBolt(
     x1: number,
     y1: number,
@@ -193,7 +243,8 @@ export class ElectricVfxPool {
     slot.line.visible = true;
   }
 
-  public spawnSparks(x: number, y: number, z: number, count = 8, speed = 5.5): void {
+  public spawnSparks(x: number, y: number, z: number, count = 8, speed = 5.5, colorHex = 0x7dd3fc): void {
+    this.sparkMat.color.setHex(colorHex);
     let spawned = 0;
     for (let i = 0; i < MAX_SPARKS && spawned < count; i += 1) {
       const s = this.sparks[i];
@@ -236,6 +287,19 @@ export class ElectricVfxPool {
       if (b.age >= b.maxAge) {
         b.active = false;
         b.line.visible = false;
+      }
+    }
+
+    for (const p of this.pillars) {
+      if (!p.active) continue;
+      p.age += dt;
+      const t = p.age / p.maxAge;
+      if (t >= 1) {
+        p.active = false;
+        p.mesh.visible = false;
+      } else {
+        const rise = t < 0.15 ? t / 0.15 : t > 0.7 ? Math.max(0.02, (1 - t) / 0.3) : 1;
+        p.mesh.scale.set(1, rise * p.targetHeight, 1);
       }
     }
 

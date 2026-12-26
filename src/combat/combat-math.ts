@@ -53,12 +53,17 @@ export function canActivateAbility(
 }
 
 /**
- * Tính sát thương thực tế theo cấp độ Lôi Vũ (mỗi cấp tăng +8% sát thương).
+ * Tính sát thương thực tế theo cấp độ và bậc nâng cấp Uy Lực của anh hùng.
  */
-export function computeHeroDamage(baseDamage: number, heroLevel: number): number {
+export function computeHeroDamage(
+  baseDamage: number,
+  heroLevel: number,
+  powerRank = 0
+): number {
   const safeLevel = Math.max(1, heroLevel);
-  const multiplier = 1 + (safeLevel - 1) * 0.08;
-  return Math.max(1, Math.round(baseDamage * multiplier));
+  const levelMult = 1 + (safeLevel - 1) * 0.08;
+  const powerMult = 1 + Math.max(0, powerRank) * 0.1;
+  return Math.max(1, Math.round(baseDamage * levelMult * powerMult));
 }
 
 /**

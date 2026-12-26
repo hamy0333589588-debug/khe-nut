@@ -1,0 +1,25 @@
+{
+  "maxRank": 3,
+  "costs": [1, 2, 3],
+  "branches": {
+    "vitality": {
+      "id": "vitality",
+      "name": "Thể Phách",
+      "bonusPerRank": 0.12,
+      "description": "+12% Máu tối đa mỗi bậc"
+    },
+    "power": {
+      "id": "power",
+      "name": "Uy Lực",
+      "bonusPerRank": 0.1,
+      "description": "+10% Sát thương đòn đánh & kỹ năng mỗi bậc"
+    },
+    "haste": {
+      "id": "haste",
+      "name": "Nhịp Năng Lượng",
+      "cooldownReductionPerRank": 0.08,
+      "energyRegenPerRank": 0.1,
+      "description": "-8% Hồi chiêu và +10% Hồi năng lượng mỗi bậc"
+    }
+  }
+}

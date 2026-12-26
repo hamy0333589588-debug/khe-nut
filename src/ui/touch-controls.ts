@@ -13,6 +13,8 @@ export interface ControlSnapshot {
   readonly moveZ: number;
   readonly magnitude: number;
   readonly jumpPressed: boolean;
+  readonly jumpHeld: boolean;
+  readonly jumpReleased: boolean;
   readonly attackPressed: boolean;
   readonly dodgePressed: boolean;
   readonly lockPressed: boolean;
@@ -105,6 +107,8 @@ export class TouchAndDesktopControls {
   private stickMagnitude = 0;
 
   private readonly pendingActions = new Set<CombatButtonAction>();
+  private jumpIsHeld = false;
+  private pendingJumpRelease = false;
   private pendingLookYaw = 0;
   private pendingLookPitch = 0;
 
@@ -226,6 +230,9 @@ export class TouchAndDesktopControls {
         e.stopPropagation();
         this.notifyInteraction();
         this.pendingActions.add(action);
+        if (action === 'jump') {
+          this.jumpIsHeld = true;
+        }
         btn.classList.add('is-pressed');
       },
       { passive: false }
@@ -233,6 +240,10 @@ export class TouchAndDesktopControls {
 
     const release = (e: TouchEvent): void => {
       e.preventDefault();
+      if (action === 'jump' && this.jumpIsHeld) {
+        this.jumpIsHeld = false;
+        this.pendingJumpRelease = true;
+      }
       btn.classList.remove('is-pressed');
     };
     btn.addEventListener('touchend', release, { passive: false });
@@ -242,9 +253,16 @@ export class TouchAndDesktopControls {
       e.stopPropagation();
       this.notifyInteraction();
       this.pendingActions.add(action);
+      if (action === 'jump') {
+        this.jumpIsHeld = true;
+      }
       btn.classList.add('is-pressed');
     });
     window.addEventListener('mouseup', () => {
+      if (action === 'jump' && this.jumpIsHeld) {
+        this.jumpIsHeld = false;
+        this.pendingJumpRelease = true;
+      }
       btn.classList.remove('is-pressed');
     });
   }
@@ -376,7 +394,10 @@ export class TouchAndDesktopControls {
       this.notifyInteraction();
       this.keysDown.add(e.code);
       if (e.repeat) return;
-      if (e.code === 'Space') this.pendingActions.add('jump');
+      if (e.code === 'Space') {
+        this.pendingActions.add('jump');
+        this.jumpIsHeld = true;
+      }
       if (e.code === 'KeyJ' || e.code === 'KeyF') this.pendingActions.add('attack');
       if (e.code === 'ShiftLeft' || e.code === 'KeyK') this.pendingActions.add('dodge');
       if (e.code === 'KeyQ' || e.code === 'Tab') {
@@ -391,6 +412,10 @@ export class TouchAndDesktopControls {
 
     window.addEventListener('keyup', (e: KeyboardEvent) => {
       this.keysDown.delete(e.code);
+      if (e.code === 'Space' && this.jumpIsHeld) {
+        this.jumpIsHeld = false;
+        this.pendingJumpRelease = true;
+      }
     });
 
     interactionLayer.addEventListener('mousedown', (e: MouseEvent) => {
@@ -420,13 +445,43 @@ export class TouchAndDesktopControls {
     });
   }
 
+  public setSkillLabels(
+    skill1: string,
+    skill2: string,
+    skill3: string,
+    ult: string,
+    dodgeLabel: string
+  ): void {
+    const map: ReadonlyArray<readonly [CombatButtonAction, string]> = [
+      ['skill1', skill1],
+      ['skill2', skill2],
+      ['skill3', skill3],
+      ['ult', ult],
+      ['dodge', dodgeLabel]
+    ];
+    for (const [act, text] of map) {
+      const refs = this.buttons.get(act);
+      if (refs?.labelEl) refs.labelEl.textContent = text;
+    }
+  }
+
+  public setJumpChargeRatio(ratio: number): void {
+    const refs = this.buttons.get('jump');
+    if (!refs) return;
+    refs.btn.classList.toggle('is-highlighted', ratio > 0.05);
+    if (refs.labelEl) {
+      refs.labelEl.textContent = ratio > 0.05 ? `${Math.round(ratio * 100)}%` : 'Nhảy';
+    }
+  }
+
   /**
    * Cập nhật thời gian hồi chiêu, trạng thái đủ năng lượng và chữ nút Né/Lướt trên không.
    */
   public updateButtonsUi(
     states: Partial<Record<CombatButtonAction, AbilityButtonUiState>>,
     isAirborne: boolean,
-    isLockedOn: boolean
+    isLockedOn: boolean,
+    canAirDashHero = true
   ): void {
     for (const [act, ui] of Object.entries(states) as Array<[CombatButtonAction, AbilityButtonUiState | undefined]>) {
       if (!ui) continue;
@@ -444,7 +499,7 @@ export class TouchAndDesktopControls {
     }
 
     const dodgeRefs = this.buttons.get('dodge');
-    if (dodgeRefs?.labelEl) {
+    if (dodgeRefs?.labelEl && canAirDashHero) {
       dodgeRefs.labelEl.textContent = isAirborne ? 'Lướt K.' : 'Né';
     }
     const lockRefs = this.buttons.get('lock');
@@ -459,6 +514,8 @@ export class TouchAndDesktopControls {
     this.mouseDragging = false;
     this.keysDown.clear();
     this.pendingActions.clear();
+    this.jumpIsHeld = false;
+    this.pendingJumpRelease = false;
     this.pendingLookYaw = 0;
     this.pendingLookPitch = 0;
     for (const refs of this.buttons.values()) {
@@ -494,6 +551,8 @@ export class TouchAndDesktopControls {
       moveZ,
       magnitude,
       jumpPressed: this.pendingActions.has('jump'),
+      jumpHeld: this.jumpIsHeld,
+      jumpReleased: this.pendingJumpRelease,
       attackPressed: this.pendingActions.has('attack'),
       dodgePressed: this.pendingActions.has('dodge'),
       lockPressed: this.pendingActions.has('lock'),
@@ -506,6 +565,7 @@ export class TouchAndDesktopControls {
     };
 
     this.pendingActions.clear();
+    this.pendingJumpRelease = false;
     this.pendingLookYaw = 0;
     this.pendingLookPitch = 0;
     return snap;

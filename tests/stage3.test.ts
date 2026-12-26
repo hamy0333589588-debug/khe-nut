@@ -78,7 +78,18 @@ describe('Kiểm tra Giai đoạn 3: Sát thương, Hồi chiêu, Nhiệm vụ &
     const updated = {
       ...initial,
       settings: { ...initial.settings, cameraShakeEnabled: false },
-      player: { ...initial.player, xp: 160, level: computeLevelFromXp(160).level, upgradeShards: 3 },
+      player: {
+        ...initial.player,
+        upgradeShards: 3,
+        heroes: {
+          ...initial.player.heroes,
+          loi_vu: {
+            ...initial.player.heroes.loi_vu,
+            xp: 160,
+            level: computeLevelFromXp(160).level
+          }
+        }
+      },
       quest: { ...initial.quest, phase: 'combat_waves' as const, currentWave: 2 }
     };
 
@@ -86,14 +97,14 @@ describe('Kiểm tra Giai đoạn 3: Sát thương, Hồi chiêu, Nhiệm vụ &
     const reloaded = loadSaveData(mockStorage, 'low');
     expect(reloaded.quest.phase).toBe('combat_waves');
     expect(reloaded.quest.currentWave).toBe(2);
-    expect(reloaded.player.level).toBe(2);
+    expect(reloaded.player.heroes.loi_vu.level).toBe(2);
     expect(reloaded.settings.cameraShakeEnabled).toBe(false);
 
     const exported = exportSaveJson(reloaded);
     const imported = parseAndValidateSaveJson(exported, 'low');
     expect(imported.ok).toBe(true);
     if (imported.ok) {
-      expect(imported.data.player.xp).toBe(160);
+      expect(imported.data.player.heroes.loi_vu.xp).toBe(160);
     }
 
     const badImport = parseAndValidateSaveJson('{not-json', 'low');

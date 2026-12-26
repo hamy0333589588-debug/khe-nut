@@ -59,5 +59,63 @@
     "duration": 3.5,
     "radius": 8.0,
     "knockback": 5.5
+  },
+  "cu_dam_dia_chan": {
+    "id": "cu_dam_dia_chan",
+    "heroId": "thach_giap",
+    "slot": 1,
+    "name": "Cú Đấm Địa Chấn",
+    "shortLabel": "Đ.Chấn",
+    "description": "Tung cú đấm rung chuyển mặt đất theo hình quạt rộng, đẩy văng quái phía trước.",
+    "cooldown": 5.0,
+    "energyCost": 20,
+    "damage": 58,
+    "range": 6.8,
+    "arcDeg": 150,
+    "knockback": 10.5
+  },
+  "tuong_da": {
+    "id": "tuong_da",
+    "heroId": "thach_giap",
+    "slot": 2,
+    "name": "Tường Đá",
+    "shortLabel": "Tường",
+    "description": "Dựng vách đá bazan kiên cố trước mặt trong 5.5 giây để chắn đạn và cản quái.",
+    "cooldown": 8.5,
+    "energyCost": 25,
+    "width": 4.4,
+    "height": 2.8,
+    "thickness": 0.9,
+    "distance": 3.0,
+    "duration": 5.5
+  },
+  "giap_nham": {
+    "id": "giap_nham",
+    "heroId": "thach_giap",
+    "slot": 3,
+    "name": "Giáp Nham",
+    "shortLabel": "Giáp",
+    "description": "Bọc lớp khoáng thạch tạo 85 máu khiên ảo và giảm 35% sát thương nhận vào trong 6 giây.",
+    "cooldown": 10.0,
+    "energyCost": 30,
+    "shieldAmount": 85,
+    "damageReduction": 0.35,
+    "duration": 6.0
+  },
+  "nui_lo": {
+    "id": "nui_lo",
+    "heroId": "thach_giap",
+    "slot": 4,
+    "isUltimate": true,
+    "name": "Núi Lở",
+    "shortLabel": "LỞ",
+    "description": "Tuyệt chiêu: Dậm nát mặt đất triệu hồi 6 cột đá khổng lồ nghiền nát và hất tung vùng 7.5m.",
+    "cooldown": 17.0,
+    "energyCost": 60,
+    "damage": 120,
+    "radius": 7.5,
+    "knockback": 11.5,
+    "pillarCount": 6,
+    "duration": 1.6
   }
 }

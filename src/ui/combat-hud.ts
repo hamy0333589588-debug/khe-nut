@@ -1,8 +1,18 @@
 import * as THREE from 'three';
-import { computeLevelFromXp, type KheNutSaveData } from '../save/save-system';
+import { HEROES_DATA, UPGRADES_DATA, type HeroId } from '../data/game-data';
+import {
+  computeEffectiveHeroStats,
+  computeLevelFromXp,
+  getNextUpgradeCost,
+  type KheNutSaveData,
+  type UpgradeBranchId
+} from '../save/save-system';
 
 export interface CombatHudCallbacks {
   readonly onQuestAction: () => void;
+  readonly onOpenBase: () => void;
+  readonly onSelectHero: (heroId: HeroId) => void;
+  readonly onUpgradeHero: (heroId: HeroId, branch: UpgradeBranchId) => void;
   readonly onAdvanceDialogue: () => void;
   readonly onRetryWave: () => void;
   readonly onRestartQuest: () => void;
@@ -31,6 +41,7 @@ const MAX_DAMAGE_NUMBERS = 16;
  */
 export class CombatHud {
   private readonly root: HTMLElement;
+  private readonly heroBadgeEl: HTMLElement;
   private readonly hpFill: HTMLElement;
   private readonly hpText: HTMLElement;
   private readonly enFill: HTMLElement;
@@ -39,6 +50,13 @@ export class CombatHud {
   private readonly questTitleEl: HTMLElement;
   private readonly questSubEl: HTMLElement;
   private readonly questActionBtn: HTMLButtonElement;
+  private readonly baseActionBtn: HTMLButtonElement;
+
+  private readonly baseModal: HTMLElement;
+  private readonly baseShardsEl: HTMLElement;
+  private readonly baseHeroListEl: HTMLElement;
+  private readonly baseStatusEl: HTMLElement;
+  private readonly callbacks: CombatHudCallbacks;
 
   private readonly dialogueModal: HTMLElement;
   private readonly dialogueSpeakerEl: HTMLElement;
@@ -63,12 +81,13 @@ export class CombatHud {
   private outcomeMode: 'defeat' | 'victory' = 'defeat';
 
   public constructor(parent: HTMLElement, callbacks: CombatHudCallbacks) {
+    this.callbacks = callbacks;
     this.root = document.createElement('div');
     this.root.className = 'combat-hud-layer';
     this.root.innerHTML = `
       <div class="hero-bars-card">
         <div class="hero-header-row">
-          <span class="hero-badge">LÔI VŨ</span>
+          <span class="hero-badge" id="hud-hero-badge">LÔI VŨ</span>
           <span class="hero-level" id="hud-level">Cấp 1 • 0/100 XP</span>
         </div>
         <div class="bar-track">
@@ -85,6 +104,7 @@ export class CombatHud {
         <div class="quest-title" id="hud-quest-title">Nhiệm vụ: Nói chuyện với Bác Tư</div>
         <div class="quest-sub" id="hud-quest-sub">...</div>
         <button type="button" class="quest-action-btn is-hidden" id="hud-quest-action">Nói chuyện</button>
+        <button type="button" class="quest-action-btn base-action-btn is-hidden" id="hud-base-action">Căn Cứ / Đổi Anh Hùng</button>
       </div>
 
       <button type="button" class="settings-gear-btn" id="btn-open-settings" aria-label="Cài đặt và Lưu game">
@@ -92,6 +112,21 @@ export class CombatHud {
       </button>
 
       <div class="damage-layer" id="damage-layer"></div>
+
+      <!-- Hộp thoại Căn Cứ: Đổi Anh Hùng & Cây Nâng Cấp -->
+      <div class="modal-backdrop is-hidden" id="base-modal">
+        <div class="modal-card modal-card-wide">
+          <div class="modal-title-row">
+            <div class="modal-title">Trạm Căn Cứ Tân Cảng</div>
+            <div class="shards-pill" id="base-shards-pill">Mảnh Nâng Cấp: 0</div>
+          </div>
+          <div class="base-hero-list" id="base-hero-list"></div>
+          <div class="save-status-msg" id="base-status-msg">Chọn anh hùng để đổi người hoặc nâng cấp chỉ số riêng.</div>
+          <div class="modal-actions">
+            <button type="button" class="modal-btn modal-btn-primary" id="btn-close-base">Quay lại chiến đấu</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Hộp thoại NPC -->
       <div class="modal-backdrop is-hidden" id="dialogue-modal">
@@ -144,6 +179,7 @@ export class CombatHud {
 
     parent.appendChild(this.root);
 
+    this.heroBadgeEl = this.must('#hud-hero-badge');
     this.hpFill = this.must('#hud-hp-fill');
     this.hpText = this.must('#hud-hp-text');
     this.enFill = this.must('#hud-en-fill');
@@ -152,6 +188,12 @@ export class CombatHud {
     this.questTitleEl = this.must('#hud-quest-title');
     this.questSubEl = this.must('#hud-quest-sub');
     this.questActionBtn = this.must<HTMLButtonElement>('#hud-quest-action');
+    this.baseActionBtn = this.must<HTMLButtonElement>('#hud-base-action');
+
+    this.baseModal = this.must('#base-modal');
+    this.baseShardsEl = this.must('#base-shards-pill');
+    this.baseHeroListEl = this.must('#base-hero-list');
+    this.baseStatusEl = this.must('#base-status-msg');
 
     this.dialogueModal = this.must('#dialogue-modal');
     this.dialogueSpeakerEl = this.must('#dialogue-speaker');
@@ -204,6 +246,10 @@ export class CombatHud {
     };
 
     bindTap(this.questActionBtn, callbacks.onQuestAction);
+    bindTap(this.baseActionBtn, callbacks.onOpenBase);
+    bindTap(this.must('#btn-close-base'), () => {
+      this.baseModal.classList.add('is-hidden');
+    });
     bindTap(this.dialogueNextBtn, callbacks.onAdvanceDialogue);
 
     bindTap(this.outcomePrimaryBtn, () => {
@@ -277,16 +323,114 @@ export class CombatHud {
     this.soundCheckbox.checked = save.settings.soundEnabled;
   }
 
-  public updateHeroBars(hp: number, maxHp: number, energy: number, maxEnergy: number, xp: number): void {
+  public updateHeroBars(
+    heroName: string,
+    hp: number,
+    maxHp: number,
+    shieldHp: number,
+    energy: number,
+    maxEnergy: number,
+    xp: number
+  ): void {
+    this.heroBadgeEl.textContent = heroName.toUpperCase();
     const hpPct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
     const enPct = Math.max(0, Math.min(100, (energy / Math.max(1, maxEnergy)) * 100));
     this.hpFill.style.width = `${hpPct.toFixed(1)}%`;
-    this.hpText.textContent = `${Math.ceil(hp)} / ${maxHp}`;
+    this.hpText.textContent =
+      shieldHp > 0 ? `${Math.ceil(hp)} (+${Math.ceil(shieldHp)}) / ${maxHp}` : `${Math.ceil(hp)} / ${maxHp}`;
     this.enFill.style.width = `${enPct.toFixed(1)}%`;
     this.enText.textContent = `${Math.floor(energy)} / ${maxEnergy}`;
 
     const lvl = computeLevelFromXp(xp);
     this.levelText.textContent = `Cấp ${lvl.level} • ${lvl.currentLevelXp}/${lvl.nextLevelXp} XP`;
+  }
+
+  public setBaseButtonVisible(visible: boolean): void {
+    this.baseActionBtn.classList.toggle('is-hidden', !visible);
+  }
+
+  public openBaseModal(save: KheNutSaveData, statusNote?: string): void {
+    this.baseShardsEl.textContent = `Mảnh Nâng Cấp: ${save.player.upgradeShards}`;
+    if (statusNote) {
+      this.baseStatusEl.textContent = statusNote;
+    }
+
+    const heroOrder: readonly HeroId[] = ['loi_vu', 'thach_giap'];
+    this.baseHeroListEl.innerHTML = '';
+
+    for (const hid of heroOrder) {
+      const heroData = HEROES_DATA[hid];
+      const profile = save.player.heroes[hid];
+      const eff = computeEffectiveHeroStats(heroData, profile);
+      const isSelected = save.player.heroId === hid;
+
+      const card = document.createElement('div');
+      card.className = `base-hero-card ${isSelected ? 'is-active' : ''}`;
+
+      const branches: readonly UpgradeBranchId[] = ['vitality', 'power', 'haste'];
+      const upgradeHtml = branches
+        .map((br) => {
+          const rank = profile.upgrades[br];
+          const cost = getNextUpgradeCost(rank);
+          const branchInfo = UPGRADES_DATA.branches[br];
+          const costLabel = cost === null ? 'Tối đa' : `Nâng (${cost} Mảnh)`;
+          const disabled = cost === null || save.player.upgradeShards < cost ? 'disabled' : '';
+          return `
+            <div class="upg-row">
+              <div class="upg-info">
+                <strong>${branchInfo.name} (${rank}/${UPGRADES_DATA.maxRank})</strong>
+                <span>${branchInfo.description}</span>
+              </div>
+              <button type="button" class="upg-btn" data-hero="${hid}" data-branch="${br}" ${disabled}>${costLabel}</button>
+            </div>
+          `;
+        })
+        .join('');
+
+      card.innerHTML = `
+        <div class="base-hero-head">
+          <div>
+            <div class="base-hero-name">${heroData.name} • Cấp ${profile.level}</div>
+            <div class="base-hero-role">${heroData.roleLabel} | Máu ${eff.maxHp} | Sát thương ×${eff.damageMultiplier.toFixed(2)}</div>
+          </div>
+          <button type="button" class="modal-btn ${isSelected ? '' : 'modal-btn-primary'}" data-select-hero="${hid}">
+            ${isSelected ? 'Đang dùng' : 'Chọn ra trận'}
+          </button>
+        </div>
+        <div class="upg-list">${upgradeHtml}</div>
+      `;
+
+      const selectBtn = card.querySelector<HTMLButtonElement>(`[data-select-hero="${hid}"]`);
+      if (selectBtn) {
+        selectBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.callbacks.onSelectHero(hid);
+        });
+      }
+
+      card.querySelectorAll<HTMLButtonElement>('.upg-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const branch = btn.dataset['branch'] as UpgradeBranchId | undefined;
+          if (branch) {
+            this.callbacks.onUpgradeHero(hid, branch);
+          }
+        });
+      });
+
+      this.baseHeroListEl.appendChild(card);
+    }
+
+    // Thẻ giới thiệu 2 anh hùng sắp mở ở đợt tiếp theo của GĐ 4
+    const upcomingCard = document.createElement('div');
+    upcomingCard.className = 'base-hero-card is-locked';
+    upcomingCard.innerHTML = `
+      <div class="base-hero-name">Dạ Yến & Hỏa Linh (Sắp mở khóa)</div>
+      <div class="base-hero-role">Sẽ được thêm ngay sau khi bạn thử nghiệm xong Thạch Giáp!</div>
+    `;
+    this.baseHeroListEl.appendChild(upcomingCard);
+
+    this.baseModal.classList.remove('is-hidden');
   }
 
   public updateQuestTracker(title: string, sub: string, actionLabel: string | null): void {
@@ -337,7 +481,8 @@ export class CombatHud {
     return (
       !this.dialogueModal.classList.contains('is-hidden') ||
       !this.outcomeModal.classList.contains('is-hidden') ||
-      !this.settingsModal.classList.contains('is-hidden')
+      !this.settingsModal.classList.contains('is-hidden') ||
+      !this.baseModal.classList.contains('is-hidden')
     );
   }
 

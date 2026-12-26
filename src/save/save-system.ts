@@ -1,7 +1,8 @@
 import type { QualityTier } from '../core/quality';
+import { HEROES_DATA, UPGRADES_DATA, type HeroData, type HeroId } from '../data/game-data';
 
 export const SAVE_STORAGE_KEY = 'khe_nut_save_v1';
-export const SAVE_SCHEMA_VERSION = 1;
+export const SAVE_SCHEMA_VERSION = 2;
 
 export type FirstRiftQuestPhase =
   | 'talk_npc'
@@ -10,6 +11,20 @@ export type FirstRiftQuestPhase =
   | 'close_rift'
   | 'completed';
 
+export type UpgradeBranchId = 'vitality' | 'power' | 'haste';
+
+export interface HeroUpgradesSave {
+  readonly vitality: number;
+  readonly power: number;
+  readonly haste: number;
+}
+
+export interface HeroProfileSave {
+  readonly xp: number;
+  readonly level: number;
+  readonly upgrades: HeroUpgradesSave;
+}
+
 export interface GameSettingsSave {
   readonly qualityTier: QualityTier;
   readonly cameraShakeEnabled: boolean;
@@ -17,19 +32,18 @@ export interface GameSettingsSave {
 }
 
 export interface PlayerProgressSave {
-  readonly heroId: 'loi_vu';
-  readonly xp: number;
-  readonly level: number;
+  readonly heroId: HeroId;
   readonly upgradeShards: number;
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  readonly heroes: Readonly<Record<HeroId, HeroProfileSave>>;
 }
 
 export interface QuestProgressSave {
   readonly questId: 'khe_nut_dau_tien';
   readonly phase: FirstRiftQuestPhase;
-  readonly currentWave: number; // 1..3 khi đang ở combat_waves
+  readonly currentWave: number;
 }
 
 export interface KheNutSaveData {
@@ -38,6 +52,13 @@ export interface KheNutSaveData {
   readonly settings: GameSettingsSave;
   readonly player: PlayerProgressSave;
   readonly quest: QuestProgressSave;
+}
+
+export interface EffectiveHeroStats {
+  readonly maxHp: number;
+  readonly damageMultiplier: number;
+  readonly cooldownMultiplier: number;
+  readonly energyRegenPerSec: number;
 }
 
 export function computeLevelFromXp(xp: number): {
@@ -63,6 +84,94 @@ export function computeLevelFromXp(xp: number): {
   };
 }
 
+export function createDefaultHeroProfile(xp = 0): HeroProfileSave {
+  const safeXp = Math.max(0, Math.floor(xp));
+  return {
+    xp: safeXp,
+    level: computeLevelFromXp(safeXp).level,
+    upgrades: {
+      vitality: 0,
+      power: 0,
+      haste: 0
+    }
+  };
+}
+
+export function computeEffectiveHeroStats(
+  heroData: HeroData,
+  profile: HeroProfileSave
+): EffectiveHeroStats {
+  const vitRank = Math.min(UPGRADES_DATA.maxRank, Math.max(0, profile.upgrades.vitality));
+  const powRank = Math.min(UPGRADES_DATA.maxRank, Math.max(0, profile.upgrades.power));
+  const hasteRank = Math.min(UPGRADES_DATA.maxRank, Math.max(0, profile.upgrades.haste));
+
+  const maxHp = Math.round(
+    heroData.maxHp * (1 + vitRank * UPGRADES_DATA.branches.vitality.bonusPerRank)
+  );
+  const levelDmgBonus = 1 + (Math.max(1, profile.level) - 1) * 0.08;
+  const powerDmgBonus = 1 + powRank * UPGRADES_DATA.branches.power.bonusPerRank;
+  const cooldownMultiplier = Math.max(
+    0.55,
+    1 - hasteRank * UPGRADES_DATA.branches.haste.cooldownReductionPerRank
+  );
+  const energyRegenPerSec =
+    heroData.energyRegenPerSec *
+    (1 + hasteRank * UPGRADES_DATA.branches.haste.energyRegenPerRank);
+
+  return {
+    maxHp,
+    damageMultiplier: levelDmgBonus * powerDmgBonus,
+    cooldownMultiplier,
+    energyRegenPerSec
+  };
+}
+
+export function getNextUpgradeCost(currentRank: number): number | null {
+  if (currentRank >= UPGRADES_DATA.maxRank) {
+    return null;
+  }
+  return UPGRADES_DATA.costs[currentRank] ?? null;
+}
+
+export function applyHeroUpgrade(
+  save: KheNutSaveData,
+  heroId: HeroId,
+  branch: UpgradeBranchId
+): { readonly ok: true; readonly data: KheNutSaveData } | { readonly ok: false; readonly reason: string } {
+  const profile = save.player.heroes[heroId];
+  const currentRank = profile.upgrades[branch];
+  const cost = getNextUpgradeCost(currentRank);
+  if (cost === null) {
+    return { ok: false, reason: 'Nhánh này đã đạt bậc tối đa.' };
+  }
+  if (save.player.upgradeShards < cost) {
+    return { ok: false, reason: `Cần ${cost} Mảnh Nâng Cấp.` };
+  }
+
+  const nextProfile: HeroProfileSave = {
+    ...profile,
+    upgrades: {
+      ...profile.upgrades,
+      [branch]: currentRank + 1
+    }
+  };
+
+  return {
+    ok: true,
+    data: {
+      ...save,
+      player: {
+        ...save.player,
+        upgradeShards: save.player.upgradeShards - cost,
+        heroes: {
+          ...save.player.heroes,
+          [heroId]: nextProfile
+        }
+      }
+    }
+  };
+}
+
 export function createDefaultSaveData(defaultQuality: QualityTier = 'low'): KheNutSaveData {
   return {
     version: SAVE_SCHEMA_VERSION,
@@ -74,12 +183,14 @@ export function createDefaultSaveData(defaultQuality: QualityTier = 'low'): KheN
     },
     player: {
       heroId: 'loi_vu',
-      xp: 0,
-      level: 1,
-      upgradeShards: 0,
+      upgradeShards: 2, // Tặng sẵn 2 mảnh khởi đầu để người chơi thử ngay cây nâng cấp tại Căn Cứ
       x: 0,
       y: 0.2,
-      z: 22
+      z: 22,
+      heroes: {
+        loi_vu: createDefaultHeroProfile(0),
+        thach_giap: createDefaultHeroProfile(0)
+      }
     },
     quest: {
       questId: 'khe_nut_dau_tien',
@@ -98,13 +209,41 @@ const VALID_PHASES: ReadonlySet<string> = new Set([
 ]);
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['low', 'medium', 'high']);
+const VALID_HEROES: ReadonlySet<string> = new Set(Object.keys(HEROES_DATA));
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
+function clampRank(v: unknown): number {
+  if (!isFiniteNumber(v)) return 0;
+  return Math.min(UPGRADES_DATA.maxRank, Math.max(0, Math.floor(v)));
+}
+
+function parseHeroProfile(raw: unknown): HeroProfileSave {
+  if (typeof raw !== 'object' || raw === null) {
+    return createDefaultHeroProfile(0);
+  }
+  const obj = raw as Record<string, unknown>;
+  const xp = isFiniteNumber(obj['xp']) ? Math.max(0, Math.floor(obj['xp'])) : 0;
+  const upg =
+    typeof obj['upgrades'] === 'object' && obj['upgrades'] !== null
+      ? (obj['upgrades'] as Record<string, unknown>)
+      : {};
+
+  return {
+    xp,
+    level: computeLevelFromXp(xp).level,
+    upgrades: {
+      vitality: clampRank(upg['vitality']),
+      power: clampRank(upg['power']),
+      haste: clampRank(upg['haste'])
+    }
+  };
+}
+
 /**
- * Kiểm tra và chuẩn hóa dữ liệu lưu khi đọc từ localStorage hoặc nhập file JSON.
+ * Kiểm tra và chuẩn hóa dữ liệu lưu (hỗ trợ tự nâng cấp từ file lưu v1 của Giai đoạn 3 lên v2).
  */
 export function parseAndValidateSaveJson(
   rawText: string,
@@ -122,7 +261,8 @@ export function parseAndValidateSaveJson(
   }
 
   const obj = parsed as Record<string, unknown>;
-  if (obj['version'] !== SAVE_SCHEMA_VERSION) {
+  const version = obj['version'];
+  if (version !== 1 && version !== SAVE_SCHEMA_VERSION) {
     return { ok: false, error: 'Phiên bản file lưu không tương thích.' };
   }
 
@@ -159,14 +299,38 @@ export function parseAndValidateSaveJson(
     return { ok: false, error: 'Trạng thái nhiệm vụ trong file lưu không hợp lệ.' };
   }
 
-  const xp = isFiniteNumber(p['xp']) ? Math.max(0, Math.floor(p['xp'])) : 0;
-  const levelInfo = computeLevelFromXp(xp);
   const waveRaw = isFiniteNumber(q['currentWave']) ? Math.floor(q['currentWave']) : 1;
   const currentWave = Math.min(3, Math.max(1, waveRaw));
 
   const x = isFiniteNumber(p['x']) ? Math.max(-95, Math.min(95, p['x'])) : 0;
   const y = isFiniteNumber(p['y']) ? Math.max(0.1, Math.min(40, p['y'])) : 0.2;
   const z = isFiniteNumber(p['z']) ? Math.max(-95, Math.min(95, p['z'])) : 22;
+
+  const heroId: HeroId =
+    typeof p['heroId'] === 'string' && VALID_HEROES.has(p['heroId'])
+      ? (p['heroId'] as HeroId)
+      : 'loi_vu';
+
+  const upgradeShards = isFiniteNumber(p['upgradeShards'])
+    ? Math.max(0, Math.floor(p['upgradeShards']))
+    : 0;
+
+  let loiVuProfile: HeroProfileSave;
+  let thachGiapProfile: HeroProfileSave;
+
+  if (version === 1) {
+    // Di chuyển dữ liệu Giai đoạn 3 sang hồ sơ Lôi Vũ
+    const v1Xp = isFiniteNumber(p['xp']) ? Math.max(0, Math.floor(p['xp'])) : 0;
+    loiVuProfile = createDefaultHeroProfile(v1Xp);
+    thachGiapProfile = createDefaultHeroProfile(0);
+  } else {
+    const heroesMap =
+      typeof p['heroes'] === 'object' && p['heroes'] !== null
+        ? (p['heroes'] as Record<string, unknown>)
+        : {};
+    loiVuProfile = parseHeroProfile(heroesMap['loi_vu']);
+    thachGiapProfile = parseHeroProfile(heroesMap['thach_giap']);
+  }
 
   return {
     ok: true,
@@ -179,13 +343,15 @@ export function parseAndValidateSaveJson(
         soundEnabled: typeof s['soundEnabled'] === 'boolean' ? s['soundEnabled'] : true
       },
       player: {
-        heroId: 'loi_vu',
-        xp,
-        level: levelInfo.level,
-        upgradeShards: isFiniteNumber(p['upgradeShards']) ? Math.max(0, Math.floor(p['upgradeShards'])) : 0,
+        heroId,
+        upgradeShards,
         x,
         y,
-        z
+        z,
+        heroes: {
+          loi_vu: loiVuProfile,
+          thach_giap: thachGiapProfile
+        }
       },
       quest: {
         questId: 'khe_nut_dau_tien',

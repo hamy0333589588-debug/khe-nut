@@ -12,6 +12,7 @@ import {
 } from './quality';
 import { GameAudio } from './audio';
 import { buildCityDistrict, type BuiltCityDistrict } from '../world/city-district';
+import { HeroBaseStation } from '../world/hero-base';
 import { HeroAvatar, type HeroMotionState } from '../player/hero-avatar';
 import { PlayerController, computeWorldMoveDirection } from '../player/character-controller';
 import { ThirdPersonCamera } from '../player/third-person-camera';
@@ -26,17 +27,25 @@ import {
   selectChainLightningTargets
 } from '../combat/combat-math';
 import { ElectricVfxPool } from '../combat/vfx-pool';
-import { EnemyManager, type ActiveEnemy } from '../enemies/enemy-manager';
+import { EnemyManager, type ActiveEnemy, type StoneBarrierObstacle } from '../enemies/enemy-manager';
 import { FirstRiftQuestController } from '../quests/first-rift-quest';
-import { FIRST_RIFT_QUEST, LOI_VU_DATA, SKILLS_DATA } from '../data/game-data';
 import {
+  FIRST_RIFT_QUEST,
+  HEROES_DATA,
+  SKILLS_DATA,
+  type HeroId
+} from '../data/game-data';
+import {
+  applyHeroUpgrade,
+  computeEffectiveHeroStats,
   computeLevelFromXp,
   exportSaveJson,
   loadSaveData,
   parseAndValidateSaveJson,
   resetProgressKeepingSettings,
   writeSaveData,
-  type KheNutSaveData
+  type KheNutSaveData,
+  type UpgradeBranchId
 } from '../save/save-system';
 
 interface ActiveElectricField {
@@ -52,20 +61,27 @@ interface ActiveStormState {
   strikeTimer: number;
 }
 
+interface ActiveStoneWall {
+  readonly mesh: THREE.Mesh;
+  readonly collider: RAPIER.Collider;
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  remainingSec: number;
+}
+
 /**
- * Bộ máy chạy Giai đoạn 3:
- * Lôi Vũ (combo 3 đòn, 3 skill, Bão Sét, lướt trên không, né, khóa mục tiêu),
- * 2 loại quái (tối đa 8 con), nhiệm vụ "Khe Nứt Đầu Tiên" và hệ thống Lưu/Tải game.
+ * Bộ máy chạy đa anh hùng của "Khe Nứt" (Giai đoạn 4A: Lôi Vũ + Thạch Giáp + Căn cứ + Cây nâng cấp).
  */
-export async function mountStage3Game(root: HTMLElement): Promise<void> {
+export async function mountGame(root: HTMLElement): Promise<void> {
   root.innerHTML = `
     <div class="game-stage" id="game-stage">
       <div class="canvas-holder" id="canvas-holder"></div>
       <div class="ui-safe-layer" id="ui-safe-layer">
-        <div class="stage-banner" id="stage-banner">KHE NỨT • Giai đoạn 3 (Lôi Vũ)</div>
+        <div class="stage-banner" id="stage-banner">KHE NỨT • Giai đoạn 4A</div>
       </div>
       <div class="loading-overlay" id="loading-overlay">
-        <div class="loading-title">Đang tải Tân Cảng & Lôi Vũ...</div>
+        <div class="loading-title">Đang tải Tân Cảng & Căn Cứ Anh Hùng...</div>
         <div class="loading-sub" id="loading-sub">Khởi tạo WebGL2 & Vật lý Rapier</div>
       </div>
       <div class="context-lost-banner is-hidden" id="context-banner">
@@ -90,7 +106,7 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
   const contextBanner = root.querySelector<HTMLElement>('#context-banner');
 
   if (!canvasHolder || !uiLayer || !loadingOverlay || !loadingSub || !portraitOverlay || !contextBanner) {
-    throw new Error('Thiếu cấu trúc khung giao diện Giai đoạn 3.');
+    throw new Error('Thiếu cấu trúc khung giao diện.');
   }
 
   const preventGesture = (e: Event): void => e.preventDefault();
@@ -111,7 +127,7 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
   }
   if (!checkWebAssemblySupport()) {
     loadingSub.textContent =
-      'WebAssembly đang bị chặn (thường do bật Chế độ Phong tỏa / Lockdown Mode trên iPhone). Hãy tắt Lockdown Mode cho trang này rồi tải lại.';
+      'WebAssembly đang bị chặn (thường do bật Lockdown Mode trên iPhone). Hãy tắt Lockdown Mode cho trang này rồi tải lại.';
     return;
   }
 
@@ -185,7 +201,11 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
   );
   scene.add(district.group);
 
-  const heroAvatar = new HeroAvatar();
+  const heroBase = new HeroBaseStation();
+  scene.add(heroBase.group);
+
+  let activeHeroId: HeroId = saveState.player.heroId;
+  const heroAvatar = new HeroAvatar(activeHeroId);
   heroAvatar.setCastShadow(QUALITY_PRESETS[qualityTier].shadows);
   scene.add(heroAvatar.root);
   scene.add(heroAvatar.blobShadow);
@@ -209,11 +229,12 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     saveState.player.y,
     saveState.player.z
   );
+  playerController.setHeroProfile(activeHeroId);
+
   const tpCamera = new ThirdPersonCamera(RAPIER, window.innerWidth / Math.max(1, window.innerHeight));
   const audio = new GameAudio();
   audio.setEnabled(saveState.settings.soundEnabled);
 
-  // Nếu tải lại trang giữa chừng lúc đang ở đợt quái, sinh lại đúng đợt quái hiện tại
   if (questCtrl.getPhase() === 'combat_waves') {
     const spawns = questCtrl.buildWaveSpawns(questCtrl.getCurrentWave());
     for (const sp of spawns) {
@@ -221,11 +242,14 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     }
   }
 
-  let heroHp = LOI_VU_DATA.maxHp;
-  let heroEnergy = LOI_VU_DATA.maxEnergy;
-  let heroXp = saveState.player.xp;
-  let heroShards = saveState.player.upgradeShards;
-  let heroLevel = computeLevelFromXp(heroXp).level;
+  let activeProfile = saveState.player.heroes[activeHeroId];
+  let activeHeroData = HEROES_DATA[activeHeroId];
+  let effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+
+  let heroHp = effectiveStats.maxHp;
+  let heroEnergy = activeHeroData.maxEnergy;
+  let shieldHp = 0;
+  let armorBuffTimer = 0;
   let playerDefeated = false;
 
   const cooldowns = new CooldownTracker();
@@ -233,8 +257,7 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
   let invulnTimer = 0;
   let hitStopTimer = 0;
 
-  // Trạng thái combo & hành động đang diễn ra
-  let comboStep = 0; // 0 = không đánh, 1..3 = bước combo
+  let comboStep = 0;
   let comboWindowTimer = 0;
   let activePose: HeroMotionState | null = null;
   let activePoseTimer = 0;
@@ -242,20 +265,89 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
   let pendingHitStep = 0;
   let queuedCombo = false;
 
-  // Tia Chớp Lướt
+  // Kỹ năng riêng Lôi Vũ
   let dashStrikeTimer = 0;
   const dashHitIds = new Set<string>();
-
-  // Lưới Điện & Bão Sét đang tồn tại trên sân
   let activeField: ActiveElectricField | null = null;
   let activeStorm: ActiveStormState | null = null;
 
-  // Hội thoại NPC
+  // Kỹ năng riêng Thạch Giáp
+  let activeWall: ActiveStoneWall | null = null;
+  let superJumpChargeSec = 0;
+  let isChargingSuperJump = false;
+  let pendingSuperSlam = false;
+
   let dialogueIdx = 0;
 
+  const clearStoneWall = (): void => {
+    if (!activeWall) return;
+    scene.remove(activeWall.mesh);
+    activeWall.mesh.geometry.dispose();
+    (activeWall.mesh.material as THREE.Material).dispose();
+    physicsWorld.removeCollider(activeWall.collider, true);
+    activeWall = null;
+  };
+
+  const syncHeroStatsAndUi = (resetBars: boolean): void => {
+    activeHeroData = HEROES_DATA[activeHeroId];
+    activeProfile = saveState.player.heroes[activeHeroId];
+    effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+    if (resetBars) {
+      heroHp = effectiveStats.maxHp;
+      heroEnergy = activeHeroData.maxEnergy;
+      shieldHp = 0;
+      armorBuffTimer = 0;
+    } else {
+      heroHp = Math.min(heroHp, effectiveStats.maxHp);
+    }
+
+    if (activeHeroId === 'loi_vu') {
+      controls.setSkillLabels(
+        SKILLS_DATA.tia_chop_luot.shortLabel,
+        SKILLS_DATA.xich_set.shortLabel,
+        SKILLS_DATA.luoi_dien.shortLabel,
+        SKILLS_DATA.bao_set.shortLabel,
+        'Né'
+      );
+    } else {
+      controls.setSkillLabels(
+        SKILLS_DATA.cu_dam_dia_chan.shortLabel,
+        SKILLS_DATA.tuong_da.shortLabel,
+        SKILLS_DATA.giap_nham.shortLabel,
+        SKILLS_DATA.nui_lo.shortLabel,
+        'Né'
+      );
+    }
+  };
+
+  const switchActiveHero = (nextHeroId: HeroId): void => {
+    activeHeroId = nextHeroId;
+    heroAvatar.setHero(nextHeroId);
+    heroAvatar.setCastShadow(QUALITY_PRESETS[qualityTier].shadows);
+    playerController.setHeroProfile(nextHeroId);
+    cooldowns.clearAll();
+    activeField = null;
+    activeStorm = null;
+    dashStrikeTimer = 0;
+    superJumpChargeSec = 0;
+    isChargingSuperJump = false;
+    pendingSuperSlam = false;
+    clearStoneWall();
+    saveState = {
+      ...saveState,
+      player: { ...saveState.player, heroId: nextHeroId }
+    };
+    syncHeroStatsAndUi(true);
+    persistSave();
+  };
+
   const persistSave = (px?: number, py?: number, pz?: number): void => {
-    const lvlInfo = computeLevelFromXp(heroXp);
-    heroLevel = lvlInfo.level;
+    const lvlInfo = computeLevelFromXp(activeProfile.xp);
+    const updatedProfile = {
+      ...activeProfile,
+      level: lvlInfo.level
+    };
+    activeProfile = updatedProfile;
     saveState = {
       ...saveState,
       settings: {
@@ -263,13 +355,15 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
         qualityTier
       },
       player: {
-        heroId: 'loi_vu',
-        xp: heroXp,
-        level: heroLevel,
-        upgradeShards: heroShards,
+        ...saveState.player,
+        heroId: activeHeroId,
         x: px ?? saveState.player.x,
         y: py ?? saveState.player.y,
-        z: pz ?? saveState.player.z
+        z: pz ?? saveState.player.z,
+        heroes: {
+          ...saveState.player.heroes,
+          [activeHeroId]: updatedProfile
+        }
       },
       quest: {
         questId: 'khe_nut_dau_tien',
@@ -319,7 +413,9 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
   });
   debugHud.updateQualityTier(qualityTier, false);
 
-  const spawnWave = (spawns: Array<{ readonly type: 'melee_rusher' | 'ranged_caster'; readonly x: number; readonly z: number }>): void => {
+  const spawnWave = (
+    spawns: Array<{ readonly type: 'melee_rusher' | 'ranged_caster'; readonly x: number; readonly z: number }>
+  ): void => {
     enemyManager.clearAll();
     for (const sp of spawns) {
       enemyManager.spawnEnemy(sp.type, sp.x, sp.z);
@@ -339,8 +435,23 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
         );
       } else if (questCtrl.getPhase() === 'close_rift') {
         questCtrl.completeQuest();
-        heroXp += FIRST_RIFT_QUEST.rewards.xp;
-        heroShards += FIRST_RIFT_QUEST.rewards.upgradeShards;
+        activeProfile = {
+          ...activeProfile,
+          xp: activeProfile.xp + FIRST_RIFT_QUEST.rewards.xp,
+          level: computeLevelFromXp(activeProfile.xp + FIRST_RIFT_QUEST.rewards.xp).level
+        };
+        saveState = {
+          ...saveState,
+          player: {
+            ...saveState.player,
+            upgradeShards: saveState.player.upgradeShards + FIRST_RIFT_QUEST.rewards.upgradeShards,
+            heroes: {
+              ...saveState.player.heroes,
+              [activeHeroId]: activeProfile
+            }
+          }
+        };
+        effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
         audio.playQuestComplete();
         vfxPool.spawnRing(
           FIRST_RIFT_QUEST.rift.x,
@@ -358,6 +469,32 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
           FIRST_RIFT_QUEST.rewards.title
         );
       }
+    },
+    onOpenBase: () => {
+      audio.unlock();
+      persistSave(lastKnownX, lastKnownY, lastKnownZ);
+      combatHud.openBaseModal(saveState);
+    },
+    onSelectHero: (heroId: HeroId) => {
+      audio.unlock();
+      if (heroId !== activeHeroId) {
+        switchActiveHero(heroId);
+      }
+      combatHud.openBaseModal(saveState, `Đã chọn ${HEROES_DATA[heroId].name} ra trận!`);
+    },
+    onUpgradeHero: (heroId: HeroId, branch: UpgradeBranchId) => {
+      audio.unlock();
+      const res = applyHeroUpgrade(saveState, heroId, branch);
+      if (!res.ok) {
+        combatHud.openBaseModal(saveState, res.reason);
+        return;
+      }
+      saveState = res.data;
+      if (heroId === activeHeroId) {
+        syncHeroStatsAndUi(false);
+      }
+      persistSave(lastKnownX, lastKnownY, lastKnownZ);
+      combatHud.openBaseModal(saveState, `Đã nâng cấp thành công cho ${HEROES_DATA[heroId].name}!`);
     },
     onAdvanceDialogue: () => {
       audio.unlock();
@@ -379,14 +516,13 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       audio.unlock();
       combatHud.hideOutcomeModal();
       playerDefeated = false;
-      heroHp = LOI_VU_DATA.maxHp;
-      heroEnergy = LOI_VU_DATA.maxEnergy;
+      syncHeroStatsAndUi(true);
       cooldowns.clearAll();
       activeField = null;
       activeStorm = null;
+      clearStoneWall();
       playerController.teleport(0, 0.2, -4);
-      const spawns = questCtrl.buildWaveSpawns(questCtrl.getCurrentWave());
-      spawnWave(spawns);
+      spawnWave(questCtrl.buildWaveSpawns(questCtrl.getCurrentWave()));
       persistSave(0, 0.2, -4);
     },
     onRestartQuest: () => {
@@ -394,9 +530,9 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       enemyManager.clearAll();
       activeField = null;
       activeStorm = null;
+      clearStoneWall();
       lockedTargetId = null;
-      heroHp = LOI_VU_DATA.maxHp;
-      heroEnergy = LOI_VU_DATA.maxEnergy;
+      syncHeroStatsAndUi(true);
       questCtrl.restartQuest();
       playerController.teleport(0, 0.2, 22);
       persistSave(0, 0.2, 22);
@@ -418,7 +554,7 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       persistSave();
     },
     onExportSave: () => {
-      persistSave();
+      persistSave(lastKnownX, lastKnownY, lastKnownZ);
       const json = exportSaveJson(saveState);
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -437,14 +573,14 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       }
       saveState = parsed.data;
       writeSaveData(saveState, storage);
-      heroXp = saveState.player.xp;
-      heroShards = saveState.player.upgradeShards;
-      heroLevel = computeLevelFromXp(heroXp).level;
-      heroHp = LOI_VU_DATA.maxHp;
-      heroEnergy = LOI_VU_DATA.maxEnergy;
+      activeHeroId = saveState.player.heroId;
+      heroAvatar.setHero(activeHeroId);
+      playerController.setHeroProfile(activeHeroId);
+      syncHeroStatsAndUi(true);
       playerDefeated = false;
       activeField = null;
       activeStorm = null;
+      clearStoneWall();
       lockedTargetId = null;
 
       audio.setEnabled(saveState.settings.soundEnabled);
@@ -466,14 +602,14 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     onResetSave: () => {
       saveState = resetProgressKeepingSettings(saveState);
       writeSaveData(saveState, storage);
-      heroXp = 0;
-      heroShards = 0;
-      heroLevel = 1;
-      heroHp = LOI_VU_DATA.maxHp;
-      heroEnergy = LOI_VU_DATA.maxEnergy;
+      activeHeroId = saveState.player.heroId;
+      heroAvatar.setHero(activeHeroId);
+      playerController.setHeroProfile(activeHeroId);
+      syncHeroStatsAndUi(true);
       playerDefeated = false;
       activeField = null;
       activeStorm = null;
+      clearStoneWall();
       lockedTargetId = null;
       enemyManager.clearAll();
       questCtrl.restartQuest();
@@ -481,6 +617,7 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     }
   });
   combatHud.syncSettings(saveState);
+  syncHeroStatsAndUi(true);
 
   loadingOverlay.classList.add('is-hidden');
 
@@ -528,10 +665,17 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     const res = enemyManager.applyDamage(enemy, rawDmg, kbX, kbZ);
     if (res.dealt > 0) {
       combatHud.spawnDamageNumber(enemy.x, enemy.y, enemy.z, res.dealt, isSkill ? 'skill' : 'normal');
-      vfxPool.spawnSparks(enemy.x, enemy.y + 1.0, enemy.z, isSkill ? 10 : 6, 6.5);
+      const sparkColor = activeHeroId === 'thach_giap' ? 0xf59e0b : 0x7dd3fc;
+      vfxPool.spawnSparks(enemy.x, enemy.y + 1.0, enemy.z, isSkill ? 10 : 6, 6.5, sparkColor);
       audio.playHit();
       if (res.killed) {
-        heroXp += enemy.archetype.xpReward;
+        const nextXp = activeProfile.xp + enemy.archetype.xpReward;
+        activeProfile = {
+          ...activeProfile,
+          xp: nextXp,
+          level: computeLevelFromXp(nextXp).level
+        };
+        effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
         if (lockedTargetId === enemy.id) {
           lockedTargetId = null;
         }
@@ -540,7 +684,7 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
   };
 
   const startComboAttack = (stepIndex: number, px: number, pz: number): void => {
-    const stepData = LOI_VU_DATA.basicCombo[stepIndex - 1];
+    const stepData = activeHeroData.basicCombo[stepIndex - 1];
     if (!stepData) return;
 
     comboStep = stepIndex;
@@ -618,10 +762,8 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     const rawDt = (now - lastTimestamp) / 1000;
     lastTimestamp = now;
     if (rawDt <= 0) return;
-
     const dt = Math.min(0.05, rawDt);
 
-    // Nếu đang mở hộp thoại hoặc bị hạ gục thì vẫn render cảnh nhưng tạm dừng hành động
     if (combatHud.isModalOpen() || playerDefeated) {
       controls.consumeSnapshot();
       renderer.info.reset();
@@ -629,7 +771,6 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       return;
     }
 
-    // Khựng hình nhẹ (Hit-stop) khi tung đòn mạnh
     if (hitStopTimer > 0) {
       hitStopTimer = Math.max(0, hitStopTimer - dt);
       renderer.info.reset();
@@ -639,12 +780,18 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
 
     cooldowns.tick(dt);
     invulnTimer = Math.max(0, invulnTimer - dt);
-    heroEnergy = Math.min(LOI_VU_DATA.maxEnergy, heroEnergy + LOI_VU_DATA.energyRegenPerSec * dt);
+    if (armorBuffTimer > 0) {
+      armorBuffTimer = Math.max(0, armorBuffTimer - dt);
+      if (armorBuffTimer <= 0) shieldHp = 0;
+    }
+    heroEnergy = Math.min(
+      activeHeroData.maxEnergy,
+      heroEnergy + effectiveStats.energyRegenPerSec * dt
+    );
 
     const inputSnap = controls.consumeSnapshot();
     tpCamera.applyLookDelta(inputSnap.lookDeltaYaw, inputSnap.lookDeltaPitch);
 
-    // Xử lý Khóa mục tiêu (Toggle)
     if (inputSnap.lockPressed) {
       if (lockedTargetId !== null) {
         lockedTargetId = null;
@@ -663,7 +810,6 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       }
     }
 
-    // Xác định hướng lướt từ cần gạt (nếu có) hoặc hướng mặt nhân vật
     let moveDirX = Math.sin(playerController.getFacingYaw());
     let moveDirZ = Math.cos(playerController.getFacingYaw());
     if (inputSnap.magnitude >= 0.15) {
@@ -672,13 +818,48 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       moveDirZ = wd.dirZ;
     }
 
-    // 1. Né (mặt đất) hoặc Lướt trên không (khi đang ở trên không)
+    // Xử lý Di chuyển riêng:
+    // - Lôi Vũ: Né (đất) + Lướt trên không (khi đang nhảy)
+    // - Thạch Giáp: Né (đất) + Giữ nút Nhảy để Nhảy Siêu Cao
+    let effectiveJumpPressed = inputSnap.jumpPressed;
+
+    if (activeHeroId === 'thach_giap' && activeHeroData.superJump) {
+      effectiveJumpPressed = false;
+      const sj = activeHeroData.superJump;
+      if (inputSnap.jumpHeld && playerController.isGrounded()) {
+        isChargingSuperJump = true;
+        superJumpChargeSec = Math.min(sj.maxChargeSec, superJumpChargeSec + dt);
+        controls.setJumpChargeRatio(superJumpChargeSec / sj.maxChargeSec);
+      } else if (isChargingSuperJump && (inputSnap.jumpReleased || !inputSnap.jumpHeld)) {
+        const held = superJumpChargeSec;
+        isChargingSuperJump = false;
+        superJumpChargeSec = 0;
+        controls.setJumpChargeRatio(0);
+        if (playerController.isGrounded()) {
+          if (held >= sj.minChargeSec) {
+            const ratio = Math.min(1, (held - sj.minChargeSec) / (sj.maxChargeSec - sj.minChargeSec));
+            const launchVel = activeHeroData.jumpVelocity + ratio * (sj.maxVelocity - activeHeroData.jumpVelocity);
+            playerController.triggerVerticalLaunch(launchVel);
+            pendingSuperSlam = ratio >= 0.25;
+            vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.5, 2.8, 0.3, 0xf59e0b);
+            audio.playDodge();
+          } else {
+            effectiveJumpPressed = true;
+          }
+        }
+      } else {
+        isChargingSuperJump = false;
+        superJumpChargeSec = 0;
+        controls.setJumpChargeRatio(0);
+      }
+    }
+
     if (inputSnap.dodgePressed) {
-      if (!playerController.isGrounded() && playerController.canAirDash()) {
-        const airCfg = LOI_VU_DATA.airDash;
+      if (activeHeroId === 'loi_vu' && activeHeroData.airDash && !playerController.isGrounded() && playerController.canAirDash()) {
+        const airCfg = activeHeroData.airDash;
         if (canActivateAbility(cooldowns.getRemaining('air_dash'), heroEnergy, airCfg.energyCost)) {
           heroEnergy -= airCfg.energyCost;
-          cooldowns.start('air_dash', airCfg.cooldown);
+          cooldowns.start('air_dash', airCfg.cooldown * effectiveStats.cooldownMultiplier);
           playerController.consumeAirDash();
           playerController.triggerDashImpulse(moveDirX, moveDirZ, airCfg.speed, airCfg.duration, true);
           activePose = 'air_dash';
@@ -688,126 +869,259 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
           audio.playDodge();
         }
       } else if (playerController.isGrounded()) {
-        const dodgeCfg = LOI_VU_DATA.dodge;
+        const dodgeCfg = activeHeroData.dodge;
         if (canActivateAbility(cooldowns.getRemaining('dodge'), heroEnergy, dodgeCfg.energyCost)) {
-          cooldowns.start('dodge', dodgeCfg.cooldown);
+          cooldowns.start('dodge', dodgeCfg.cooldown * effectiveStats.cooldownMultiplier);
           playerController.triggerDashImpulse(moveDirX, moveDirZ, dodgeCfg.speed, dodgeCfg.duration, false);
           activePose = 'dodge';
           activePoseTimer = dodgeCfg.duration;
           invulnTimer = Math.max(invulnTimer, dodgeCfg.invulnDuration);
-          pendingHitTimer = 0; // Hủy đòn đánh dở để né tức thì
-          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.35, 1.8, 0.22, 0x38bdf8);
+          pendingHitTimer = 0;
+          vfxPool.spawnRing(
+            lastKnownX,
+            lastKnownY,
+            lastKnownZ,
+            0.35,
+            1.8,
+            0.22,
+            activeHeroId === 'thach_giap' ? 0xf59e0b : 0x38bdf8
+          );
           audio.playDodge();
         }
       }
     }
 
-    // 2. Skill 1: Tia Chớp Lướt
-    if (inputSnap.skill1Pressed) {
-      const s1 = SKILLS_DATA.tia_chop_luot;
-      if (canActivateAbility(cooldowns.getRemaining(s1.id), heroEnergy, s1.energyCost)) {
-        heroEnergy -= s1.energyCost;
-        cooldowns.start(s1.id, s1.cooldown);
-        const speed = s1.dashDistance / s1.dashDuration;
-        playerController.triggerDashImpulse(moveDirX, moveDirZ, speed, s1.dashDuration, true);
-        activePose = 'air_dash';
-        activePoseTimer = s1.dashDuration;
-        dashStrikeTimer = s1.dashDuration;
-        dashHitIds.clear();
-        invulnTimer = Math.max(invulnTimer, s1.dashDuration + 0.08);
-        audio.playLightningSkill(false);
-        maybeShake(0.14);
+    // Xử lý 3 Skill + 1 Tuyệt chiêu theo anh hùng đang dùng
+    const powerRank = activeProfile.upgrades.power;
+    const cdMult = effectiveStats.cooldownMultiplier;
+
+    if (activeHeroId === 'loi_vu') {
+      if (inputSnap.skill1Pressed) {
+        const s1 = SKILLS_DATA.tia_chop_luot;
+        if (canActivateAbility(cooldowns.getRemaining(s1.id), heroEnergy, s1.energyCost)) {
+          heroEnergy -= s1.energyCost;
+          cooldowns.start(s1.id, s1.cooldown * cdMult);
+          const speed = s1.dashDistance / s1.dashDuration;
+          playerController.triggerDashImpulse(moveDirX, moveDirZ, speed, s1.dashDuration, true);
+          activePose = 'air_dash';
+          activePoseTimer = s1.dashDuration;
+          dashStrikeTimer = s1.dashDuration;
+          dashHitIds.clear();
+          invulnTimer = Math.max(invulnTimer, s1.dashDuration + 0.08);
+          audio.playLightningSkill(false);
+          maybeShake(0.14);
+        }
       }
-    }
 
-    // 3. Skill 2: Xích Sét
-    if (inputSnap.skill2Pressed) {
-      const s2 = SKILLS_DATA.xich_set;
-      if (canActivateAbility(cooldowns.getRemaining(s2.id), heroEnergy, s2.energyCost)) {
-        heroEnergy -= s2.energyCost;
-        cooldowns.start(s2.id, s2.cooldown);
-        activePose = 'skill_cast';
-        activePoseTimer = 0.26;
-        audio.playLightningSkill(false);
-
-        const chain = selectChainLightningTargets(
-          lastKnownX,
-          lastKnownZ,
-          s2.castRange,
-          s2.chainRadius,
-          s2.maxTargets,
-          enemyManager.getEnemies(),
-          lockedTargetId
-        );
-
-        let prevX = lastKnownX;
-        let prevY = lastKnownY + 1.25;
-        let prevZ = lastKnownZ;
-        let dmg = computeHeroDamage(s2.damage, heroLevel);
-
-        if (chain.length === 0) {
-          vfxPool.spawnLightningBolt(
-            prevX,
-            prevY,
-            prevZ,
-            prevX + moveDirX * 7,
-            prevY,
-            prevZ + moveDirZ * 7
+      if (inputSnap.skill2Pressed) {
+        const s2 = SKILLS_DATA.xich_set;
+        if (canActivateAbility(cooldowns.getRemaining(s2.id), heroEnergy, s2.energyCost)) {
+          heroEnergy -= s2.energyCost;
+          cooldowns.start(s2.id, s2.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.26;
+          audio.playLightningSkill(false);
+          const chain = selectChainLightningTargets(
+            lastKnownX,
+            lastKnownZ,
+            s2.castRange,
+            s2.chainRadius,
+            s2.maxTargets,
+            enemyManager.getEnemies(),
+            lockedTargetId
           );
-        } else {
-          for (const target of chain) {
-            vfxPool.spawnLightningBolt(prevX, prevY, prevZ, target.x, target.y + 1.1, target.z);
-            dealDamageToEnemy(target, dmg, 0, 0, true);
-            prevX = target.x;
-            prevY = target.y + 1.1;
-            prevZ = target.z;
-            dmg = Math.round(dmg * s2.chainDecay);
+          let prevX = lastKnownX;
+          let prevY = lastKnownY + 1.25;
+          let prevZ = lastKnownZ;
+          let dmg = computeHeroDamage(s2.damage, activeProfile.level, powerRank);
+          if (chain.length === 0) {
+            vfxPool.spawnLightningBolt(prevX, prevY, prevZ, prevX + moveDirX * 7, prevY, prevZ + moveDirZ * 7);
+          } else {
+            for (const target of chain) {
+              vfxPool.spawnLightningBolt(prevX, prevY, prevZ, target.x, target.y + 1.1, target.z);
+              dealDamageToEnemy(target, dmg, 0, 0, true);
+              prevX = target.x;
+              prevY = target.y + 1.1;
+              prevZ = target.z;
+              dmg = Math.round(dmg * s2.chainDecay);
+            }
+            maybeShake(0.16);
           }
-          maybeShake(0.16);
+        }
+      }
+
+      if (inputSnap.skill3Pressed) {
+        const s3 = SKILLS_DATA.luoi_dien;
+        if (canActivateAbility(cooldowns.getRemaining(s3.id), heroEnergy, s3.energyCost)) {
+          heroEnergy -= s3.energyCost;
+          cooldowns.start(s3.id, s3.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.26;
+          activeField = {
+            x: lastKnownX,
+            y: lastKnownY,
+            z: lastKnownZ,
+            remainingSec: s3.duration,
+            tickTimer: 0.05
+          };
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.8, s3.radius, 0.45, 0x38bdf8);
+          audio.playLightningSkill(false);
+        }
+      }
+
+      if (inputSnap.ultPressed) {
+        const ult = SKILLS_DATA.bao_set;
+        if (canActivateAbility(cooldowns.getRemaining(ult.id), heroEnergy, ult.energyCost)) {
+          heroEnergy -= ult.energyCost;
+          cooldowns.start(ult.id, ult.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.36;
+          invulnTimer = Math.max(invulnTimer, 0.55);
+          activeStorm = { remainingSec: ult.duration, strikeTimer: 0.05 };
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 1.0, ult.radius, 0.55, 0xfacc15);
+          audio.playLightningSkill(true);
+          maybeShake(0.28);
+        }
+      }
+    } else {
+      // Bộ chiêu của Thạch Giáp
+      if (inputSnap.skill1Pressed) {
+        const s1 = SKILLS_DATA.cu_dam_dia_chan;
+        if (canActivateAbility(cooldowns.getRemaining(s1.id), heroEnergy, s1.energyCost)) {
+          heroEnergy -= s1.energyCost;
+          cooldowns.start(s1.id, s1.cooldown * cdMult);
+          activePose = 'attack3';
+          activePoseTimer = 0.36;
+          playerController.triggerDashImpulse(moveDirX, moveDirZ, 6.5, 0.14, false);
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.8, s1.range, 0.38, 0xf59e0b);
+          audio.playLightningSkill(false);
+          maybeShake(0.24);
+
+          const hits = findTargetsInArc(
+            lastKnownX,
+            lastKnownZ,
+            playerController.getFacingYaw(),
+            s1.range,
+            s1.arcDeg,
+            enemyManager.getEnemies()
+          );
+          const dmg = computeHeroDamage(s1.damage, activeProfile.level, powerRank);
+          for (const target of hits) {
+            const dx = target.x - lastKnownX;
+            const dz = target.z - lastKnownZ;
+            const dLen = Math.hypot(dx, dz) || 1;
+            dealDamageToEnemy(
+              target,
+              dmg,
+              (dx / dLen) * s1.knockback,
+              (dz / dLen) * s1.knockback,
+              true
+            );
+          }
+          if (hits.length > 0) hitStopTimer = 0.05;
+        }
+      }
+
+      if (inputSnap.skill2Pressed) {
+        const s2 = SKILLS_DATA.tuong_da;
+        if (canActivateAbility(cooldowns.getRemaining(s2.id), heroEnergy, s2.energyCost)) {
+          heroEnergy -= s2.energyCost;
+          cooldowns.start(s2.id, s2.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.28;
+          clearStoneWall();
+
+          const yaw = playerController.getFacingYaw();
+          const wx = lastKnownX + Math.sin(yaw) * s2.distance;
+          const wz = lastKnownZ + Math.cos(yaw) * s2.distance;
+          const wy = lastKnownY + s2.height * 0.5;
+
+          const wallGeo = new THREE.BoxGeometry(s2.width, s2.height, s2.thickness);
+          const wallMat = new THREE.MeshLambertMaterial({ color: 0x57534e });
+          const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+          wallMesh.position.set(wx, wy, wz);
+          wallMesh.rotation.y = yaw;
+          scene.add(wallMesh);
+
+          const halfYaw = yaw * 0.5;
+          const colDesc = RAPIER.ColliderDesc.cuboid(s2.width * 0.5, s2.height * 0.5, s2.thickness * 0.5)
+            .setTranslation(wx, wy, wz)
+            .setRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) });
+          const collider = physicsWorld.createCollider(colDesc);
+
+          activeWall = {
+            mesh: wallMesh,
+            collider,
+            x: wx,
+            z: wz,
+            radius: s2.width * 0.55,
+            remainingSec: s2.duration
+          };
+          vfxPool.spawnSparks(wx, lastKnownY + 0.5, wz, 10, 5.0, 0xf59e0b);
+          audio.playDodge();
+        }
+      }
+
+      if (inputSnap.skill3Pressed) {
+        const s3 = SKILLS_DATA.giap_nham;
+        if (canActivateAbility(cooldowns.getRemaining(s3.id), heroEnergy, s3.energyCost)) {
+          heroEnergy -= s3.energyCost;
+          cooldowns.start(s3.id, s3.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.28;
+          shieldHp = s3.shieldAmount + activeProfile.upgrades.vitality * 15;
+          armorBuffTimer = s3.duration;
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.5, 2.8, 0.35, 0xf59e0b);
+          audio.playDodge();
+        }
+      }
+
+      if (inputSnap.ultPressed) {
+        const ult = SKILLS_DATA.nui_lo;
+        if (canActivateAbility(cooldowns.getRemaining(ult.id), heroEnergy, ult.energyCost)) {
+          heroEnergy -= ult.energyCost;
+          cooldowns.start(ult.id, ult.cooldown * cdMult);
+          activePose = 'attack3';
+          activePoseTimer = 0.48;
+          invulnTimer = Math.max(invulnTimer, 0.6);
+          audio.playLightningSkill(true);
+          maybeShake(0.34);
+
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.9, ult.radius, 0.5, 0xf59e0b);
+          for (let i = 0; i < ult.pillarCount; i += 1) {
+            const ang = (i / ult.pillarCount) * Math.PI * 2;
+            const r = ult.radius * 0.58;
+            vfxPool.spawnRockPillar(
+              lastKnownX + Math.cos(ang) * r,
+              lastKnownY,
+              lastKnownZ + Math.sin(ang) * r,
+              0.9 + (i % 2) * 0.35,
+              ult.duration
+            );
+          }
+
+          const dmg = computeHeroDamage(ult.damage, activeProfile.level, powerRank);
+          for (const enemy of enemyManager.getEnemies()) {
+            if (!enemy.alive) continue;
+            const dx = enemy.x - lastKnownX;
+            const dz = enemy.z - lastKnownZ;
+            const d = Math.hypot(dx, dz) || 1;
+            if (d <= ult.radius) {
+              dealDamageToEnemy(
+                enemy,
+                dmg,
+                (dx / d) * ult.knockback,
+                (dz / d) * ult.knockback,
+                true
+              );
+            }
+          }
+          hitStopTimer = 0.06;
         }
       }
     }
 
-    // 4. Skill 3: Lưới Điện
-    if (inputSnap.skill3Pressed) {
-      const s3 = SKILLS_DATA.luoi_dien;
-      if (canActivateAbility(cooldowns.getRemaining(s3.id), heroEnergy, s3.energyCost)) {
-        heroEnergy -= s3.energyCost;
-        cooldowns.start(s3.id, s3.cooldown);
-        activePose = 'skill_cast';
-        activePoseTimer = 0.26;
-        activeField = {
-          x: lastKnownX,
-          y: lastKnownY,
-          z: lastKnownZ,
-          remainingSec: s3.duration,
-          tickTimer: 0.05
-        };
-        vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.8, s3.radius, 0.45, 0x38bdf8);
-        audio.playLightningSkill(false);
-      }
-    }
-
-    // 5. Tuyệt chiêu: Bão Sét
-    if (inputSnap.ultPressed) {
-      const ult = SKILLS_DATA.bao_set;
-      if (canActivateAbility(cooldowns.getRemaining(ult.id), heroEnergy, ult.energyCost)) {
-        heroEnergy -= ult.energyCost;
-        cooldowns.start(ult.id, ult.cooldown);
-        activePose = 'skill_cast';
-        activePoseTimer = 0.36;
-        invulnTimer = Math.max(invulnTimer, 0.55);
-        activeStorm = {
-          remainingSec: ult.duration,
-          strikeTimer: 0.05
-        };
-        vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 1.0, ult.radius, 0.55, 0xfacc15);
-        audio.playLightningSkill(true);
-        maybeShake(0.28);
-      }
-    }
-
-    // 6. Đánh thường Combo 3 đòn
+    // Đánh thường Combo 3 đòn (dùng chung Lôi Vũ & Thạch Giáp)
     if (inputSnap.attackPressed) {
       if (activePoseTimer > 0 && activePose?.startsWith('attack')) {
         queuedCombo = true;
@@ -817,7 +1131,6 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       }
     }
 
-    // Cập nhật bộ đếm diễn hoạt & kích hoạt hit đúng khung hình
     if (activePoseTimer > 0) {
       activePoseTimer = Math.max(0, activePoseTimer - dt);
       if (activePoseTimer <= 0) {
@@ -831,15 +1144,13 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     }
     if (comboWindowTimer > 0) {
       comboWindowTimer = Math.max(0, comboWindowTimer - dt);
-      if (comboWindowTimer <= 0) {
-        comboStep = 0;
-      }
+      if (comboWindowTimer <= 0) comboStep = 0;
     }
 
     if (pendingHitTimer > 0) {
       pendingHitTimer -= dt;
       if (pendingHitTimer <= 0) {
-        const stepData = LOI_VU_DATA.basicCombo[pendingHitStep - 1];
+        const stepData = activeHeroData.basicCombo[pendingHitStep - 1];
         if (stepData) {
           const hits = findTargetsInArc(
             lastKnownX,
@@ -850,8 +1161,8 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
             enemyManager.getEnemies()
           );
           if (hits.length > 0) {
-            heroEnergy = Math.min(LOI_VU_DATA.maxEnergy, heroEnergy + stepData.energyGain);
-            const dmg = computeHeroDamage(stepData.damage, heroLevel);
+            heroEnergy = Math.min(activeHeroData.maxEnergy, heroEnergy + stepData.energyGain);
+            const dmg = computeHeroDamage(stepData.damage, activeProfile.level, powerRank);
             for (const target of hits) {
               const dx = target.x - lastKnownX;
               const dz = target.z - lastKnownZ;
@@ -865,16 +1176,23 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
               );
             }
             hitStopTimer = stepData.hitStop;
-            maybeShake(pendingHitStep === 3 ? 0.16 : 0.06);
+            maybeShake(pendingHitStep === 3 ? 0.18 : 0.07);
           }
           if (pendingHitStep === 3) {
-            vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.5, 3.6, 0.28, 0x7dd3fc);
+            vfxPool.spawnRing(
+              lastKnownX,
+              lastKnownY,
+              lastKnownZ,
+              0.5,
+              stepData.range,
+              0.28,
+              activeHeroId === 'thach_giap' ? 0xf59e0b : 0x7dd3fc
+            );
           }
         }
       }
     }
 
-    // Hướng mặt khi đang khóa mục tiêu
     let overrideYaw: number | null = null;
     if (lockedTargetId) {
       const locked = enemyManager.getEnemies().find((e) => e.id === lockedTargetId && e.alive);
@@ -885,26 +1203,65 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       }
     }
 
+    const combatPoseToRender: HeroMotionState | null =
+      isChargingSuperJump ? 'charge_jump' : activePose;
+
     const playerOut = playerController.step(dt, {
       moveX: inputSnap.moveX,
       moveZ: inputSnap.moveZ,
       magnitude: inputSnap.magnitude,
-      jumpPressed: inputSnap.jumpPressed,
+      jumpPressed: effectiveJumpPressed,
       cameraYaw: tpCamera.getYaw(),
       overrideFacingYaw: overrideYaw,
-      lockNormalMovement: activePoseTimer > 0 && activePose !== 'air_dash',
-      activeCombatPose: activePose
+      lockNormalMovement:
+        isChargingSuperJump || (activePoseTimer > 0 && activePose !== 'air_dash'),
+      activeCombatPose: combatPoseToRender
     });
 
     lastKnownX = playerOut.feetX;
     lastKnownY = playerOut.feetY;
     lastKnownZ = playerOut.feetZ;
 
-    // Va chạm xuyên mục tiêu trong lúc Tia Chớp Lướt
+    // Thạch Giáp đáp xuống sau Nhảy Siêu Cao -> phát chấn động
+    if (playerOut.justLanded && pendingSuperSlam && activeHeroData.superJump) {
+      pendingSuperSlam = false;
+      const sj = activeHeroData.superJump;
+      vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.7, sj.slamRadius, 0.42, 0xf59e0b);
+      audio.playHit();
+      maybeShake(0.24);
+      const slamDmg = computeHeroDamage(sj.slamDamage, activeProfile.level, powerRank);
+      for (const enemy of enemyManager.getEnemies()) {
+        if (!enemy.alive) continue;
+        const dx = enemy.x - lastKnownX;
+        const dz = enemy.z - lastKnownZ;
+        const d = Math.hypot(dx, dz) || 1;
+        if (d <= sj.slamRadius) {
+          dealDamageToEnemy(
+            enemy,
+            slamDmg,
+            (dx / d) * sj.slamKnockback,
+            (dz / d) * sj.slamKnockback,
+            true
+          );
+        }
+      }
+    }
+
+    // Cập nhật Tường Đá Thạch Giáp
+    let barrierObstacle: StoneBarrierObstacle | null = null;
+    if (activeWall) {
+      activeWall.remainingSec -= dt;
+      if (activeWall.remainingSec <= 0) {
+        clearStoneWall();
+      } else {
+        barrierObstacle = { x: activeWall.x, z: activeWall.z, radius: activeWall.radius };
+      }
+    }
+
     if (dashStrikeTimer > 0) {
       dashStrikeTimer = Math.max(0, dashStrikeTimer - dt);
       const s1 = SKILLS_DATA.tia_chop_luot;
-      const dmg = computeHeroDamage(s1.damage, heroLevel);
+      const dmg = computeHeroDamage(s1.damage, activeProfile.level, powerRank);
       for (const enemy of enemyManager.getEnemies()) {
         if (!enemy.alive || dashHitIds.has(enemy.id)) continue;
         if (Math.hypot(enemy.x - lastKnownX, enemy.z - lastKnownZ) <= s1.hitRadius) {
@@ -915,7 +1272,6 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       vfxPool.spawnSparks(lastKnownX, lastKnownY + 1.0, lastKnownZ, 3, 4.0);
     }
 
-    // Hiệu ứng Lưới Điện định kỳ
     if (activeField) {
       const s3 = SKILLS_DATA.luoi_dien;
       activeField.remainingSec -= dt;
@@ -923,7 +1279,7 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       if (activeField.tickTimer <= 0) {
         activeField.tickTimer = s3.tickInterval;
         vfxPool.spawnRing(activeField.x, activeField.y, activeField.z, 0.9, s3.radius, 0.48, 0x38bdf8);
-        const dmg = computeHeroDamage(s3.damagePerTick, heroLevel);
+        const dmg = computeHeroDamage(s3.damagePerTick, activeProfile.level, powerRank);
         for (const enemy of enemyManager.getEnemies()) {
           if (!enemy.alive) continue;
           if (Math.hypot(enemy.x - activeField.x, enemy.z - activeField.z) <= s3.radius) {
@@ -932,19 +1288,16 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
           }
         }
       }
-      if (activeField.remainingSec <= 0) {
-        activeField = null;
-      }
+      if (activeField.remainingSec <= 0) activeField = null;
     }
 
-    // Hiệu ứng Tuyệt chiêu Bão Sét
     if (activeStorm) {
       const ult = SKILLS_DATA.bao_set;
       activeStorm.remainingSec -= dt;
       activeStorm.strikeTimer -= dt;
       if (activeStorm.strikeTimer <= 0) {
         activeStorm.strikeTimer = ult.strikeInterval;
-        const dmg = computeHeroDamage(ult.damagePerStrike, heroLevel);
+        const dmg = computeHeroDamage(ult.damagePerStrike, activeProfile.level, powerRank);
         const rx = lastKnownX + (Math.random() - 0.5) * ult.radius;
         const rz = lastKnownZ + (Math.random() - 0.5) * ult.radius;
         vfxPool.spawnLightningBolt(rx, lastKnownY + 11, rz, rx, lastKnownY + 0.2, rz, 0xfacc15, 0.26);
@@ -968,12 +1321,9 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
           }
         }
       }
-      if (activeStorm.remainingSec <= 0) {
-        activeStorm = null;
-      }
+      if (activeStorm.remainingSec <= 0) activeStorm = null;
     }
 
-    // Cập nhật Quái vật & Đạn bắn xa
     const enemyEvents = enemyManager.update(
       dt,
       lastKnownX,
@@ -981,11 +1331,21 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       lastKnownZ,
       invulnTimer > 0,
       tpCamera.getYaw(),
-      lockedTargetId
+      lockedTargetId,
+      barrierObstacle
     );
 
     if (enemyEvents.playerDamaged > 0) {
-      heroHp = Math.max(0, heroHp - enemyEvents.playerDamaged);
+      let incoming = enemyEvents.playerDamaged;
+      if (armorBuffTimer > 0) {
+        incoming = Math.max(1, Math.round(incoming * (1 - SKILLS_DATA.giap_nham.damageReduction)));
+      }
+      if (shieldHp > 0) {
+        const absorbed = Math.min(shieldHp, incoming);
+        shieldHp -= absorbed;
+        incoming -= absorbed;
+      }
+      heroHp = Math.max(0, heroHp - incoming);
       invulnTimer = 0.35;
       combatHud.spawnDamageNumber(lastKnownX, lastKnownY, lastKnownZ, enemyEvents.playerDamaged, 'hurt');
       audio.playPlayerHurt();
@@ -998,25 +1358,23 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       }
     }
 
-    // Tiến trình Nhiệm vụ "Khe Nứt Đầu Tiên"
     const aliveEnemies = enemyManager.getAliveCount();
     if (questCtrl.getPhase() === 'go_plaza' && questCtrl.isPlayerArrivedAtPlaza(lastKnownX, lastKnownZ)) {
-      const spawns = questCtrl.startWaves();
-      spawnWave(spawns);
+      spawnWave(questCtrl.startWaves());
       persistSave(lastKnownX, lastKnownY, lastKnownZ);
     } else if (questCtrl.getPhase() === 'combat_waves' && aliveEnemies === 0) {
       const next = questCtrl.advanceNextWave();
       if (!next.finishedAllWaves) {
-        // Hồi nhẹ 25% máu sau mỗi đợt thắng
-        heroHp = Math.min(LOI_VU_DATA.maxHp, heroHp + Math.round(LOI_VU_DATA.maxHp * 0.25));
+        heroHp = Math.min(effectiveStats.maxHp, heroHp + Math.round(effectiveStats.maxHp * 0.25));
         spawnWave(next.spawns);
       }
       persistSave(lastKnownX, lastKnownY, lastKnownZ);
     }
 
     const questPrompt = questCtrl.update(dt, lastKnownX, lastKnownZ, aliveEnemies);
+    heroBase.update(dt);
+    combatHud.setBaseButtonVisible(heroBase.isPlayerNear(lastKnownX, lastKnownZ));
 
-    // Cập nhật nhân vật Lôi Vũ, Hiệu ứng điện, Số sát thương & Camera
     heroAvatar.root.position.set(lastKnownX, lastKnownY, lastKnownZ);
     heroAvatar.update({
       dt,
@@ -1026,7 +1384,8 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       facingYaw: playerOut.facingYaw,
       justLanded: playerOut.justLanded,
       groundShadowY: playerOut.groundShadowY,
-      invulnerable: invulnTimer > 0
+      invulnerable: invulnTimer > 0,
+      armorShieldActive: shieldHp > 0 && armorBuffTimer > 0
     });
 
     vfxPool.update(dt);
@@ -1047,13 +1406,14 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
       playerController.body
     );
 
-    // Cập nhật HUD máu, năng lượng, hồi chiêu nút bấm & nhiệm vụ
     combatHud.updateHeroBars(
+      activeHeroData.name,
       heroHp,
-      LOI_VU_DATA.maxHp,
+      effectiveStats.maxHp,
+      shieldHp,
       heroEnergy,
-      LOI_VU_DATA.maxEnergy,
-      heroXp
+      activeHeroData.maxEnergy,
+      activeProfile.xp
     );
     combatHud.updateQuestTracker(
       questPrompt.objectiveText,
@@ -1063,46 +1423,82 @@ export async function mountStage3Game(root: HTMLElement): Promise<void> {
     combatHud.updateDamageNumbers(dt, tpCamera.camera, window.innerWidth, window.innerHeight);
 
     const isAirborne = !playerOut.grounded;
-    controls.updateButtonsUi(
-      {
-        dodge: isAirborne
-          ? {
-              cooldownLeft: cooldowns.getRemaining('air_dash'),
-              totalCooldown: LOI_VU_DATA.airDash.cooldown,
-              enoughEnergy:
-                playerOut.canAirDash && heroEnergy >= LOI_VU_DATA.airDash.energyCost
-            }
-          : {
-              cooldownLeft: cooldowns.getRemaining('dodge'),
-              totalCooldown: LOI_VU_DATA.dodge.cooldown,
-              enoughEnergy: true
-            },
-        skill1: {
-          cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.tia_chop_luot.id),
-          totalCooldown: SKILLS_DATA.tia_chop_luot.cooldown,
-          enoughEnergy: heroEnergy >= SKILLS_DATA.tia_chop_luot.energyCost
+    if (activeHeroId === 'loi_vu') {
+      controls.updateButtonsUi(
+        {
+          dodge: isAirborne
+            ? {
+                cooldownLeft: cooldowns.getRemaining('air_dash'),
+                totalCooldown: HEROES_DATA.loi_vu.airDash!.cooldown,
+                enoughEnergy:
+                  playerOut.canAirDash && heroEnergy >= HEROES_DATA.loi_vu.airDash!.energyCost
+              }
+            : {
+                cooldownLeft: cooldowns.getRemaining('dodge'),
+                totalCooldown: activeHeroData.dodge.cooldown,
+                enoughEnergy: true
+              },
+          skill1: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.tia_chop_luot.id),
+            totalCooldown: SKILLS_DATA.tia_chop_luot.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.tia_chop_luot.energyCost
+          },
+          skill2: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.xich_set.id),
+            totalCooldown: SKILLS_DATA.xich_set.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.xich_set.energyCost
+          },
+          skill3: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.luoi_dien.id),
+            totalCooldown: SKILLS_DATA.luoi_dien.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.luoi_dien.energyCost
+          },
+          ult: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.bao_set.id),
+            totalCooldown: SKILLS_DATA.bao_set.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.bao_set.energyCost
+          }
         },
-        skill2: {
-          cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.xich_set.id),
-          totalCooldown: SKILLS_DATA.xich_set.cooldown,
-          enoughEnergy: heroEnergy >= SKILLS_DATA.xich_set.energyCost
+        isAirborne,
+        lockedTargetId !== null,
+        true
+      );
+    } else {
+      controls.updateButtonsUi(
+        {
+          dodge: {
+            cooldownLeft: cooldowns.getRemaining('dodge'),
+            totalCooldown: activeHeroData.dodge.cooldown,
+            enoughEnergy: true
+          },
+          skill1: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.cu_dam_dia_chan.id),
+            totalCooldown: SKILLS_DATA.cu_dam_dia_chan.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.cu_dam_dia_chan.energyCost
+          },
+          skill2: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.tuong_da.id),
+            totalCooldown: SKILLS_DATA.tuong_da.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.tuong_da.energyCost
+          },
+          skill3: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.giap_nham.id),
+            totalCooldown: SKILLS_DATA.giap_nham.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.giap_nham.energyCost,
+            activeHighlight: shieldHp > 0 && armorBuffTimer > 0
+          },
+          ult: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.nui_lo.id),
+            totalCooldown: SKILLS_DATA.nui_lo.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.nui_lo.energyCost
+          }
         },
-        skill3: {
-          cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.luoi_dien.id),
-          totalCooldown: SKILLS_DATA.luoi_dien.cooldown,
-          enoughEnergy: heroEnergy >= SKILLS_DATA.luoi_dien.energyCost
-        },
-        ult: {
-          cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.bao_set.id),
-          totalCooldown: SKILLS_DATA.bao_set.cooldown,
-          enoughEnergy: heroEnergy >= SKILLS_DATA.bao_set.energyCost
-        }
-      },
-      isAirborne,
-      lockedTargetId !== null
-    );
+        isAirborne,
+        lockedTargetId !== null,
+        false
+      );
+    }
 
-    // Tự động lưu định kỳ mỗi 5 giây
     autosaveTimer += dt;
     if (autosaveTimer >= 5.0) {
       autosaveTimer = 0;

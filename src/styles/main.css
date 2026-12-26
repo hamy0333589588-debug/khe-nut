@@ -586,6 +586,119 @@ body,
   color: #86efac;
 }
 
+/* Căn cứ đổi anh hùng & Cây nâng cấp */
+.base-action-btn {
+  background: #38bdf8;
+  color: #071121;
+}
+
+.modal-card-wide {
+  width: min(560px, 94vw);
+}
+
+.modal-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shards-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.base-hero-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.base-hero-card {
+  background: #1d2947;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.base-hero-card.is-active {
+  border-color: var(--accent-rift);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+}
+
+.base-hero-card.is-locked {
+  opacity: 0.65;
+}
+
+.base-hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.base-hero-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.base-hero-role {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.upg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.upg-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.74rem;
+}
+
+.upg-info span {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.upg-btn {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-gold);
+  background: rgba(250, 204, 21, 0.16);
+  color: var(--accent-gold);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.upg-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* Màn hình tải & thông báo khôi phục WebGL & Xoay ngang */
 .loading-overlay {
   position: absolute;

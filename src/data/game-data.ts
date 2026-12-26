@@ -2,6 +2,9 @@ import heroesJson from './heroes.json';
 import skillsJson from './skills.json';
 import enemiesJson from './enemies.json';
 import questsJson from './quests.json';
+import upgradesJson from './upgrades.json';
+
+export type HeroId = 'loi_vu' | 'thach_giap';
 
 export interface ComboStepData {
   readonly step: number;
@@ -18,9 +21,10 @@ export interface ComboStepData {
 }
 
 export interface HeroData {
-  readonly id: 'loi_vu';
+  readonly id: HeroId;
   readonly name: string;
   readonly title: string;
+  readonly roleLabel: string;
   readonly element: string;
   readonly maxHp: number;
   readonly maxEnergy: number;
@@ -35,22 +39,38 @@ export interface HeroData {
     readonly cooldown: number;
     readonly energyCost: number;
   };
-  readonly airDash: {
+  readonly airDash?: {
     readonly speed: number;
     readonly duration: number;
     readonly cooldown: number;
     readonly energyCost: number;
   };
+  readonly superJump?: {
+    readonly minChargeSec: number;
+    readonly maxChargeSec: number;
+    readonly maxVelocity: number;
+    readonly slamRadius: number;
+    readonly slamDamage: number;
+    readonly slamKnockback: number;
+  };
   readonly basicCombo: readonly ComboStepData[];
 }
 
-export type LoiVuSkillId = 'tia_chop_luot' | 'xich_set' | 'luoi_dien' | 'bao_set';
+export type SkillId =
+  | 'tia_chop_luot'
+  | 'xich_set'
+  | 'luoi_dien'
+  | 'bao_set'
+  | 'cu_dam_dia_chan'
+  | 'tuong_da'
+  | 'giap_nham'
+  | 'nui_lo';
 
 export interface SkillsDataMap {
   readonly tia_chop_luot: {
     readonly id: 'tia_chop_luot';
-    readonly heroId: string;
-    readonly slot: number;
+    readonly heroId: 'loi_vu';
+    readonly slot: 1;
     readonly name: string;
     readonly shortLabel: string;
     readonly description: string;
@@ -64,8 +84,8 @@ export interface SkillsDataMap {
   };
   readonly xich_set: {
     readonly id: 'xich_set';
-    readonly heroId: string;
-    readonly slot: number;
+    readonly heroId: 'loi_vu';
+    readonly slot: 2;
     readonly name: string;
     readonly shortLabel: string;
     readonly description: string;
@@ -79,8 +99,8 @@ export interface SkillsDataMap {
   };
   readonly luoi_dien: {
     readonly id: 'luoi_dien';
-    readonly heroId: string;
-    readonly slot: number;
+    readonly heroId: 'loi_vu';
+    readonly slot: 3;
     readonly name: string;
     readonly shortLabel: string;
     readonly description: string;
@@ -94,8 +114,8 @@ export interface SkillsDataMap {
   };
   readonly bao_set: {
     readonly id: 'bao_set';
-    readonly heroId: string;
-    readonly slot: number;
+    readonly heroId: 'loi_vu';
+    readonly slot: 4;
     readonly isUltimate: boolean;
     readonly name: string;
     readonly shortLabel: string;
@@ -107,6 +127,64 @@ export interface SkillsDataMap {
     readonly duration: number;
     readonly radius: number;
     readonly knockback: number;
+  };
+  readonly cu_dam_dia_chan: {
+    readonly id: 'cu_dam_dia_chan';
+    readonly heroId: 'thach_giap';
+    readonly slot: 1;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly damage: number;
+    readonly range: number;
+    readonly arcDeg: number;
+    readonly knockback: number;
+  };
+  readonly tuong_da: {
+    readonly id: 'tuong_da';
+    readonly heroId: 'thach_giap';
+    readonly slot: 2;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly width: number;
+    readonly height: number;
+    readonly thickness: number;
+    readonly distance: number;
+    readonly duration: number;
+  };
+  readonly giap_nham: {
+    readonly id: 'giap_nham';
+    readonly heroId: 'thach_giap';
+    readonly slot: 3;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly shieldAmount: number;
+    readonly damageReduction: number;
+    readonly duration: number;
+  };
+  readonly nui_lo: {
+    readonly id: 'nui_lo';
+    readonly heroId: 'thach_giap';
+    readonly slot: 4;
+    readonly isUltimate: boolean;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly damage: number;
+    readonly radius: number;
+    readonly knockback: number;
+    readonly pillarCount: number;
+    readonly duration: number;
   };
 }
 
@@ -168,11 +246,30 @@ export interface FirstRiftQuestData {
   };
 }
 
-export const LOI_VU_DATA: HeroData = heroesJson.loi_vu as HeroData;
+export interface UpgradesConfigData {
+  readonly maxRank: number;
+  readonly costs: readonly number[];
+  readonly branches: {
+    readonly vitality: { readonly id: 'vitality'; readonly name: string; readonly bonusPerRank: number; readonly description: string };
+    readonly power: { readonly id: 'power'; readonly name: string; readonly bonusPerRank: number; readonly description: string };
+    readonly haste: {
+      readonly id: 'haste';
+      readonly name: string;
+      readonly cooldownReductionPerRank: number;
+      readonly energyRegenPerRank: number;
+      readonly description: string;
+    };
+  };
+}
+
+export const HEROES_DATA: Readonly<Record<HeroId, HeroData>> = heroesJson as Readonly<Record<HeroId, HeroData>>;
+export const LOI_VU_DATA: HeroData = HEROES_DATA.loi_vu;
+export const THACH_GIAP_DATA: HeroData = HEROES_DATA.thach_giap;
 export const SKILLS_DATA: SkillsDataMap = skillsJson as SkillsDataMap;
 export const ENEMIES_DATA: Readonly<Record<EnemyTypeId, EnemyArchetypeData>> =
   enemiesJson as Readonly<Record<EnemyTypeId, EnemyArchetypeData>>;
 export const FIRST_RIFT_QUEST: FirstRiftQuestData = questsJson.khe_nut_dau_tien as FirstRiftQuestData;
+export const UPGRADES_DATA: UpgradesConfigData = upgradesJson as UpgradesConfigData;
 
 export function parseHexColor(hexString: string): number {
   const clean = hexString.startsWith('#') ? hexString.slice(1) : hexString;

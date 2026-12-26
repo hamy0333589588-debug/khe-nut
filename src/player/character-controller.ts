@@ -1,15 +1,12 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroMotionState } from './hero-avatar';
-import { LOI_VU_DATA } from '../data/game-data';
+import { HEROES_DATA, type HeroId } from '../data/game-data';
 
 export const CAPSULE_HALF_HEIGHT = 0.54;
 export const CAPSULE_RADIUS = 0.36;
 export const CAPSULE_CENTER_OFFSET_Y = CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS; // 0.90m
 
-export const WALK_SPEED = LOI_VU_DATA.walkSpeed;
-export const RUN_SPEED = LOI_VU_DATA.runSpeed;
 export const RUN_STICK_THRESHOLD = 0.56;
-export const JUMP_VELOCITY = LOI_VU_DATA.jumpVelocity;
 export const GRAVITY = 21.5;
 export const MAX_FALL_SPEED = -26.0;
 
@@ -98,6 +95,9 @@ export class PlayerController {
   private coyoteTimer = 0;
   private jumpBufferTimer = 0;
   private airDashAvailable = false;
+  private walkSpeed = HEROES_DATA.loi_vu.walkSpeed;
+  private runSpeed = HEROES_DATA.loi_vu.runSpeed;
+  private jumpVelocity = HEROES_DATA.loi_vu.jumpVelocity;
 
   // Xung lực lướt tạm thời (Né / Lướt trên không / Tia Chớp Lướt / Lunge combo)
   private impulseTimeLeft = 0;
@@ -131,6 +131,21 @@ export class PlayerController {
     this.controller.setMinSlopeSlideAngle((55 * Math.PI) / 180);
 
     this.shadowRay = new rapier.Ray({ x: spawnX, y: spawnFeetY + 0.5, z: spawnZ }, { x: 0, y: -1, z: 0 });
+  }
+
+  public setHeroProfile(heroId: HeroId): void {
+    const cfg = HEROES_DATA[heroId];
+    this.walkSpeed = cfg.walkSpeed;
+    this.runSpeed = cfg.runSpeed;
+    this.jumpVelocity = cfg.jumpVelocity;
+  }
+
+  public triggerVerticalLaunch(velocityY: number): void {
+    this.verticalVelocity = velocityY;
+    this.wasGrounded = false;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.controller.disableSnapToGround();
   }
 
   public getFacingYaw(): number {
@@ -199,8 +214,8 @@ export class PlayerController {
     if (isMovingStick) {
       const { dirX, dirZ } = computeWorldMoveDirection(input.moveX, input.moveZ, input.cameraYaw);
       const targetSpeed = isRunIntent
-        ? WALK_SPEED + ((clampedMag - RUN_STICK_THRESHOLD) / (1 - RUN_STICK_THRESHOLD)) * (RUN_SPEED - WALK_SPEED)
-        : (clampedMag / RUN_STICK_THRESHOLD) * WALK_SPEED;
+        ? this.walkSpeed + ((clampedMag - RUN_STICK_THRESHOLD) / (1 - RUN_STICK_THRESHOLD)) * (this.runSpeed - this.walkSpeed)
+        : (clampedMag / RUN_STICK_THRESHOLD) * this.walkSpeed;
 
       targetVelX = dirX * targetSpeed;
       targetVelZ = dirZ * targetSpeed;
@@ -231,7 +246,7 @@ export class PlayerController {
       this.velZ += (targetVelZ - this.velZ) * blend;
 
       if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
-        this.verticalVelocity = JUMP_VELOCITY;
+        this.verticalVelocity = this.jumpVelocity;
         this.jumpBufferTimer = 0;
         this.coyoteTimer = 0;
         this.wasGrounded = false;
@@ -306,7 +321,7 @@ export class PlayerController {
     } else if (!grounded) {
       motionState = this.verticalVelocity > 0.35 ? 'jump' : 'fall';
     } else if (isMovingStick && horizontalSpeed > 0.25) {
-      motionState = isRunIntent && horizontalSpeed > WALK_SPEED * 1.05 ? 'run' : 'walk';
+      motionState = isRunIntent && horizontalSpeed > this.walkSpeed * 1.05 ? 'run' : 'walk';
     }
 
     return {

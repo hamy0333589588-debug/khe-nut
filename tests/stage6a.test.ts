@@ -18,7 +18,7 @@ describe('Kiểm tra Giai đoạn 6A: Chuỗi 5 nhiệm vụ Lôi Vũ & Trùm L�
   });
 
   it('xử lý đúng nhiệm vụ Giải cứu 3 kỹ sư và Giải đố 3 trụ sét theo thứ tự không bị kẹt', () => {
-    const mgr = new StoryQuestManager(1); // NV 2: Giải cứu
+    const mgr = new StoryQuestManager('loi_vu', 1); // NV 2: Giải cứu
     mgr.startCurrentStoryQuest();
     const rescue1 = mgr.tryInteractNode(46, -16);
     expect(rescue1.kind).toBe('rescue');
@@ -50,7 +50,9 @@ describe('Kiểm tra Giai đoạn 6A: Chuỗi 5 nhiệm vụ Lôi Vũ & Trùm L�
     const savedJson = JSON.stringify({
       ...base,
       quest: {
-        ...base.quest,
+        questId: base.quest.questId,
+        phase: base.quest.phase,
+        currentWave: base.quest.currentWave,
         storyQuestIndex: 4,
         bossPhaseCheckpoint: 2
       }

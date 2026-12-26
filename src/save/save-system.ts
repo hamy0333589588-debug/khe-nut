@@ -44,7 +44,8 @@ export interface QuestProgressSave {
   readonly questId: 'khe_nut_dau_tien';
   readonly phase: FirstRiftQuestPhase;
   readonly currentWave: number;
-  readonly storyQuestIndex: number; // 0..4 = NV 1..5 của Lôi Vũ, 5 = đã xong chuỗi Lôi Vũ
+  readonly storyQuestIndex: number; // Giữ tương thích ngược cho Lôi Vũ
+  readonly storyProgress: Readonly<Record<HeroId, number>>;
   readonly bossPhaseCheckpoint: number; // 1 hoặc 2 cho trận trùm
 }
 
@@ -207,6 +208,10 @@ export function createDefaultSaveData(defaultQuality: QualityTier = 'low'): KheN
       phase: 'talk_npc',
       currentWave: 1,
       storyQuestIndex: 0,
+      storyProgress: {
+        loi_vu: 0,
+        thach_giap: 0
+      },
       bossPhaseCheckpoint: 1
     },
     world: {
@@ -325,6 +330,16 @@ export function parseAndValidateSaveJson(
       ? 1
       : 0;
   const storyQuestIndex = Math.min(5, Math.max(0, storyIdxRaw));
+  const spRaw =
+    typeof q['storyProgress'] === 'object' && q['storyProgress'] !== null
+      ? (q['storyProgress'] as Record<string, unknown>)
+      : {};
+  const clampStory = (v: unknown, fb: number): number =>
+    isFiniteNumber(v) ? Math.min(5, Math.max(0, Math.floor(v))) : fb;
+  const storyProgress: Record<HeroId, number> = {
+    loi_vu: clampStory(spRaw['loi_vu'], storyQuestIndex),
+    thach_giap: clampStory(spRaw['thach_giap'], 0)
+  };
   const bossCpRaw = isFiniteNumber(q['bossPhaseCheckpoint']) ? Math.floor(q['bossPhaseCheckpoint']) : 1;
   const bossPhaseCheckpoint = bossCpRaw === 2 ? 2 : 1;
 
@@ -397,7 +412,8 @@ export function parseAndValidateSaveJson(
         questId: 'khe_nut_dau_tien',
         phase,
         currentWave,
-        storyQuestIndex,
+        storyQuestIndex: storyProgress.loi_vu,
+        storyProgress,
         bossPhaseCheckpoint
       },
       world: {

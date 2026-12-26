@@ -195,7 +195,8 @@ export type EnemyTypeId =
   | 'ranged_caster'
   | 'forest_ambusher'
   | 'thief_runner'
-  | 'boss_loi_quai';
+  | 'boss_loi_quai'
+  | 'boss_cu_thu';
 
 export interface EnemyArchetypeData {
   readonly id: EnemyTypeId;
@@ -307,7 +308,7 @@ export interface WorldConfigData {
   readonly forestEvents: readonly ForestEventData[];
 }
 
-export type StoryQuestType = 'kill_waves' | 'rescue' | 'chase' | 'puzzle' | 'boss';
+export type StoryQuestType = 'kill_waves' | 'rescue' | 'chase' | 'puzzle' | 'boss' | 'defense' | 'escort';
 
 export interface StoryQuestNodePoint {
   readonly id?: string;
@@ -336,6 +337,12 @@ export interface StoryQuestData {
   readonly chaseFailDistance?: number;
   readonly puzzleNodes?: readonly StoryQuestNodePoint[];
   readonly bossSpawn?: { readonly type: EnemyTypeId; readonly x: number; readonly z: number };
+  readonly defenseDurationSec?: number;
+  readonly defenseMaxHp?: number;
+  readonly escortStart?: { readonly x: number; readonly z: number };
+  readonly escortEnd?: { readonly x: number; readonly z: number };
+  readonly escortSpeed?: number;
+  readonly escortMaxHp?: number;
   readonly rewards: { readonly xp: number; readonly upgradeShards: number };
 }
 
@@ -349,6 +356,11 @@ export const FIRST_RIFT_QUEST: FirstRiftQuestData = questsJson.khe_nut_dau_tien 
 export const UPGRADES_DATA: UpgradesConfigData = upgradesJson as UpgradesConfigData;
 export const WORLD_DATA: WorldConfigData = worldJson as WorldConfigData;
 export const LOI_VU_STORY_QUESTS: readonly StoryQuestData[] = storyQuestsJson.loi_vu as readonly StoryQuestData[];
+export const THACH_GIAP_STORY_QUESTS: readonly StoryQuestData[] = storyQuestsJson.thach_giap as readonly StoryQuestData[];
+export const STORY_QUESTS_BY_HERO: Readonly<Record<HeroId, readonly StoryQuestData[]>> = {
+  loi_vu: LOI_VU_STORY_QUESTS,
+  thach_giap: THACH_GIAP_STORY_QUESTS
+};
 
 export function parseHexColor(hexString: string): number {
   const clean = hexString.startsWith('#') ? hexString.slice(1) : hexString;

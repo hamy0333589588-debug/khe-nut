@@ -53,6 +53,7 @@ interface EnemyProjectile {
 
 export interface EnemyUpdateEvents {
   readonly playerDamaged: number;
+  readonly objectiveDamaged: number;
   readonly killedEnemies: Array<{ readonly id: string; readonly xp: number; readonly x: number; readonly y: number; readonly z: number }>;
   readonly runnerEscaped: boolean;
   readonly bossEnteredPhase2: boolean;
@@ -211,25 +212,26 @@ export class EnemyManager {
       const pack = new THREE.Mesh(packGeo, accentMat);
       pack.position.set(0, 1.05, -0.38); // Lõi điện bị cướp sau lưng
       enemyGroup.add(torso, head, pack);
-    } else if (type === 'boss_loi_quai') {
-      const torsoGeo = new THREE.BoxGeometry(1.65, 2.0, 1.15);
-      const headGeo = new THREE.OctahedronGeometry(0.62, 0);
+    } else if (type === 'boss_loi_quai' || type === 'boss_cu_thu') {
+      const isIce = type === 'boss_cu_thu';
+      const torsoGeo = new THREE.BoxGeometry(isIce ? 1.95 : 1.65, isIce ? 2.2 : 2.0, isIce ? 1.35 : 1.15);
+      const headGeo = new THREE.OctahedronGeometry(isIce ? 0.72 : 0.62, 0);
       const wingGeo = new THREE.BoxGeometry(0.35, 1.75, 0.45);
       const coreGeo = new THREE.OctahedronGeometry(0.38, 0);
       this.geometries.push(torsoGeo, headGeo, wingGeo, coreGeo);
 
       const torso = new THREE.Mesh(torsoGeo, bodyMat);
-      torso.position.y = 1.5;
+      torso.position.y = 1.55;
       const head = new THREE.Mesh(headGeo, darkMat);
-      head.position.y = 2.9;
+      head.position.y = 3.05;
       const leftWing = new THREE.Mesh(wingGeo, accentMat);
-      leftWing.position.set(1.15, 1.85, -0.2);
+      leftWing.position.set(1.25, 1.9, -0.2);
       leftWing.rotation.z = -0.35;
       const rightWing = new THREE.Mesh(wingGeo, accentMat);
-      rightWing.position.set(-1.15, 1.85, -0.2);
+      rightWing.position.set(-1.25, 1.9, -0.2);
       rightWing.rotation.z = 0.35;
       const core = new THREE.Mesh(coreGeo, accentMat);
-      core.position.set(0, 1.65, 0.62);
+      core.position.set(0, 1.7, 0.72);
       enemyGroup.add(torso, head, leftWing, rightWing, core);
     } else {
       // Pháp Sư Hư Không bay lơ lửng nhẹ, có trượng & lõi sáng
@@ -263,7 +265,11 @@ export class EnemyManager {
 
     // Vòng cảnh báo đỏ dưới chân / hướng bắn trước khi quái ra đòn
     const teleGeo =
-      type === 'melee_rusher' || type === 'forest_ambusher' || type === 'thief_runner' || type === 'boss_loi_quai'
+      type === 'melee_rusher' ||
+      type === 'forest_ambusher' ||
+      type === 'thief_runner' ||
+      type === 'boss_loi_quai' ||
+      type === 'boss_cu_thu'
         ? new THREE.RingGeometry(0.2, archetype.hitRadius ?? 2.2, 24)
         : new THREE.PlaneGeometry(0.24, 12.0);
     teleGeo.rotateX(-Math.PI / 2);
@@ -328,7 +334,9 @@ export class EnemyManager {
     readonly maxHp: number;
     readonly phase: 1 | 2;
   } | null {
-    const boss = this.enemies.find((e) => e.alive && e.type === 'boss_loi_quai');
+    const boss = this.enemies.find(
+      (e) => e.alive && (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu')
+    );
     if (!boss) return null;
     return {
       name: boss.archetype.name,
@@ -339,7 +347,9 @@ export class EnemyManager {
   }
 
   public setBossToPhase2(): void {
-    const boss = this.enemies.find((e) => e.alive && e.type === 'boss_loi_quai');
+    const boss = this.enemies.find(
+      (e) => e.alive && (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu')
+    );
     if (!boss) return;
     boss.bossPhase = 2;
     boss.hp = Math.round(boss.maxHp * 0.5);
@@ -403,9 +413,11 @@ export class EnemyManager {
     playerInvulnerable: boolean,
     cameraYaw: number,
     lockedTargetId: string | null,
-    barrier: StoneBarrierObstacle | null = null
+    barrier: StoneBarrierObstacle | null = null,
+    objectiveTarget: { readonly x: number; readonly z: number } | null = null
   ): EnemyUpdateEvents {
     let playerDamaged = 0;
+    let objectiveDamaged = 0;
     const killedEnemies: EnemyUpdateEvents['killedEnemies'] = [];
     let runnerEscaped = false;
     let bossEnteredPhase2 = false;
@@ -439,8 +451,21 @@ export class EnemyManager {
         }
       });
 
-      const dx = playerX - e.x;
-      const dz = playerZ - e.z;
+      let targetX = playerX;
+      let targetZ = playerZ;
+      let targetingObjective = false;
+      if (objectiveTarget) {
+        const dp = Math.hypot(playerX - e.x, playerZ - e.z);
+        const doj = Math.hypot(objectiveTarget.x - e.x, objectiveTarget.z - e.z);
+        if (doj < dp * 0.9 || dp > 9) {
+          targetX = objectiveTarget.x;
+          targetZ = objectiveTarget.z;
+          targetingObjective = true;
+        }
+      }
+
+      const dx = targetX - e.x;
+      const dz = targetZ - e.z;
       const dist = Math.hypot(dx, dz) || 0.001;
       const dirX = dx / dist;
       const dirZ = dz / dist;
@@ -451,7 +476,7 @@ export class EnemyManager {
 
       e.cooldownTimer = Math.max(0, e.cooldownTimer - dt);
 
-      if (e.type === 'boss_loi_quai' && e.bossPhase === 1 && e.hp <= e.maxHp * 0.5) {
+      if ((e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu') && e.bossPhase === 1 && e.hp <= e.maxHp * 0.5) {
         e.bossPhase = 2;
         bossEnteredPhase2 = true;
       }
@@ -474,7 +499,8 @@ export class EnemyManager {
             runnerEscaped = true;
           }
         } else {
-          const speed = e.archetype.moveSpeed * e.slowFactor * (e.type === 'boss_loi_quai' && e.bossPhase === 2 ? 1.25 : 1);
+          const isBoss = e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu';
+          const speed = e.archetype.moveSpeed * e.slowFactor * (isBoss && e.bossPhase === 2 ? 1.25 : 1);
           let moveFactor = 0;
 
           if (e.type === 'melee_rusher' || e.type === 'forest_ambusher') {
@@ -485,7 +511,7 @@ export class EnemyManager {
               e.stateTimer = e.archetype.telegraphDuration;
               e.telegraphMesh.visible = true;
             }
-          } else if (e.type === 'boss_loi_quai') {
+          } else if (isBoss) {
             if (dist > 6.5) moveFactor = 1;
             if (e.cooldownTimer <= 0 && dist <= e.archetype.attackRange) {
               e.aiState = 'telegraph';
@@ -555,10 +581,14 @@ export class EnemyManager {
 
           if (e.type === 'melee_rusher' || e.type === 'forest_ambusher') {
             const hitR = e.archetype.hitRadius ?? 2.25;
-            if (dist <= hitR && Math.abs(playerY - e.y) < 2.2 && !playerInvulnerable) {
-              playerDamaged += e.archetype.damage;
+            if (dist <= hitR) {
+              if (targetingObjective) {
+                objectiveDamaged += e.archetype.damage;
+              } else if (Math.abs(playerY - e.y) < 2.2 && !playerInvulnerable) {
+                playerDamaged += e.archetype.damage;
+              }
             }
-          } else if (e.type === 'boss_loi_quai') {
+          } else if (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu') {
             if (e.bossUsingAoe) {
               const aoeDist = Math.hypot(playerX - e.bossAoeX, playerZ - e.bossAoeZ);
               if (aoeDist <= (e.archetype.hitRadius ?? 5.5) && !playerInvulnerable) {
@@ -671,7 +701,7 @@ export class EnemyManager {
       this.projectileMesh.instanceMatrix.needsUpdate = true;
     }
 
-    return { playerDamaged, killedEnemies, runnerEscaped, bossEnteredPhase2 };
+    return { playerDamaged, objectiveDamaged, killedEnemies, runnerEscaped, bossEnteredPhase2 };
   }
 
   public dispose(): void {

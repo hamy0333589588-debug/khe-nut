@@ -78,5 +78,22 @@
     "xpReward": 250,
     "colorHex": "#4c1d95",
     "accentHex": "#38bdf8"
+  },
+  "boss_cu_thu": {
+    "id": "boss_cu_thu",
+    "name": "Cự Thú Băng Nham",
+    "kind": "boss",
+    "maxHp": 640,
+    "moveSpeed": 3.8,
+    "damage": 30,
+    "attackRange": 12.0,
+    "telegraphDuration": 0.95,
+    "attackCooldown": 2.0,
+    "hitRadius": 6.0,
+    "projectileSpeed": 13.5,
+    "projectileRadius": 0.72,
+    "xpReward": 280,
+    "colorHex": "#1e3a8a",
+    "accentHex": "#f59e0b"
   }
 }

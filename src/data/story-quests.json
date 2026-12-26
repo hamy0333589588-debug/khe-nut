@@ -103,5 +103,112 @@
       "bossSpawn": { "type": "boss_loi_quai", "x": -48, "z": 0 },
       "rewards": { "xp": 350, "upgradeShards": 5 }
     }
+  ],
+  "thach_giap": [
+    {
+      "id": "thach_giap_1",
+      "heroId": "thach_giap",
+      "order": 1,
+      "type": "defense",
+      "title": "Bức Tường Sống",
+      "locationName": "Quảng Trường Trung Tâm",
+      "targetX": 0,
+      "targetZ": -9,
+      "spawnX": 0,
+      "spawnZ": 10,
+      "dialogue": [
+        "Thạch Giáp: Người dân đang trú ẩn phía sau đài kỷ niệm! Quái đang ập tới!",
+        "Thạch Giáp: Hãy dùng Tường Đá và Giáp Nham bảo vệ họ an toàn trong 45 giây!"
+      ],
+      "defenseDurationSec": 45,
+      "defenseMaxHp": 240,
+      "rewards": { "xp": 180, "upgradeShards": 3 }
+    },
+    {
+      "id": "thach_giap_2",
+      "heroId": "thach_giap",
+      "order": 2,
+      "type": "escort",
+      "title": "Đoàn Xe Tiếp Tế",
+      "locationName": "Đường mòn Rừng Ngọc Bích",
+      "targetX": 0,
+      "targetZ": -125,
+      "spawnX": 0,
+      "spawnZ": -115,
+      "dialogue": [
+        "Người lái xe: Anh Thạch Giáp! Xe đá sưởi cần vượt qua Suối Đom Đóm tới Đền Rễ Cây!",
+        "Thạch Giáp: Cứ tiến lên, tôi sẽ đi cạnh hộ tống và dọn sạch quái phục kích!"
+      ],
+      "escortStart": { "x": 0, "z": -125 },
+      "escortEnd": { "x": 0, "z": -245 },
+      "escortSpeed": 3.4,
+      "escortMaxHp": 260,
+      "rewards": { "xp": 210, "upgradeShards": 3 }
+    },
+    {
+      "id": "thach_giap_3",
+      "heroId": "thach_giap",
+      "order": 3,
+      "type": "rescue",
+      "title": "Tiếng Vọng Hang Băng",
+      "locationName": "Rìa Bắc Rừng Ngọc Bích",
+      "targetX": -32,
+      "targetZ": -280,
+      "spawnX": -10,
+      "spawnZ": -260,
+      "dialogue": [
+        "Thạch Giáp: Hai nhà thám hiểm đang bị tảng đá sạt lở kẹt lại gần khu vực đền cổ!",
+        "Thạch Giáp: Phá đá giải cứu cả hai trước khi quái kéo tới!"
+      ],
+      "rescueNodes": [
+        { "id": "tg_cage_1", "label": "Nhà thám hiểm An", "x": -34, "z": -275 },
+        { "id": "tg_cage_2", "label": "Nhà thám hiểm Bình", "x": -48, "z": -302 }
+      ],
+      "guards": [
+        { "type": "forest_ambusher", "count": 3 },
+        { "type": "ranged_caster", "count": 1 }
+      ],
+      "rewards": { "xp": 230, "upgradeShards": 3 }
+    },
+    {
+      "id": "thach_giap_4",
+      "heroId": "thach_giap",
+      "order": 4,
+      "type": "puzzle",
+      "title": "Khóa Mạch Địa Chấn",
+      "locationName": "Đền Rễ Cây",
+      "targetX": 0,
+      "targetZ": -295,
+      "spawnX": 0,
+      "spawnZ": -272,
+      "dialogue": [
+        "Thạch Giáp: Mạch địa chấn dưới nền đền đang rạn nứt. Cần kích hoạt 3 phiến đá cổ đúng nhịp 1 → 2 → 3!",
+        "Thạch Giáp: Hãy bước tới từng phiến đá theo đúng thứ tự để khóa mạch ngầm."
+      ],
+      "puzzleNodes": [
+        { "step": 1, "label": "Phiến Đá 1 (Tây)", "x": -16, "z": -295 },
+        { "step": 2, "label": "Phiến Đá 2 (Đông)", "x": 16, "z": -295 },
+        { "step": 3, "label": "Phiến Đá 3 (Trung Tâm)", "x": 0, "z": -310 }
+      ],
+      "rewards": { "xp": 250, "upgradeShards": 4 }
+    },
+    {
+      "id": "thach_giap_5",
+      "heroId": "thach_giap",
+      "order": 5,
+      "type": "boss",
+      "title": "Kẻ Nghiền Nát Đỉnh Băng",
+      "locationName": "Quảng Trường Đền Cổ",
+      "targetX": 0,
+      "targetZ": -335,
+      "spawnX": 0,
+      "spawnZ": -312,
+      "dialogue": [
+        "Cự Thú Băng Nham: Gầm... Kẻ phàm trần nào dám chắn đường ta nghiền nát vùng đất này!",
+        "Thạch Giáp: Ta là Thạch Giáp. Hôm nay chính ngươi sẽ phải dừng bước!"
+      ],
+      "bossSpawn": { "type": "boss_cu_thu", "x": 0, "z": -340 },
+      "rewards": { "xp": 400, "upgradeShards": 5 }
+    }
   ]
 }

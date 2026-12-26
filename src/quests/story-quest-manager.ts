@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LOI_VU_STORY_QUESTS, type StoryQuestData } from '../data/game-data';
+import { HEROES_DATA, STORY_QUESTS_BY_HERO, type HeroId, type StoryQuestData } from '../data/game-data';
 
 export interface StoryHudPrompt {
   readonly objectiveText: string;
@@ -20,24 +20,37 @@ interface NodeVisual {
 }
 
 /**
- * Quản lý các nhiệm vụ cốt truyện từ file JSON (Giải cứu, Rượt đuổi, Giải đố, Trùm).
+ * Quản lý chuỗi 5 nhiệm vụ cốt truyện từ JSON cho từng anh hùng
+ * (Tiêu diệt, Giải cứu, Rượt đuổi, Giải đố, Phòng thủ, Hộ tống, Trùm).
  */
 export class StoryQuestManager {
   public readonly group = new THREE.Group();
 
   private readonly beaconMesh: THREE.Mesh;
   private readonly nodesGroup = new THREE.Group();
+  private readonly objectiveMesh: THREE.Group;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
 
-  private questIndex = 0; // 0..4 = NV1..NV5, 5 = hoàn thành chuỗi Lôi Vũ
+  private heroId: HeroId = 'loi_vu';
+  private questIndex = 0; // 0..4 = NV1..NV5, 5 = đã hoàn thành chuỗi anh hùng hiện tại
   private activeQuestStarted = false;
   private nodes: NodeVisual[] = [];
   private nextPuzzleStep = 1;
   private animTime = 0;
 
-  public constructor(initialIndex = 0) {
-    this.questIndex = Math.min(LOI_VU_STORY_QUESTS.length, Math.max(0, initialIndex));
+  // Trạng thái Phòng thủ & Hộ tống
+  private objHp = 240;
+  private objMaxHp = 240;
+  private objX = 0;
+  private objZ = 0;
+  private defenseTimeLeft = 45;
+  private spawnIntervalTimer = 0;
+
+  public constructor(initialHeroId: HeroId = 'loi_vu', initialIndex = 0) {
+    this.heroId = initialHeroId;
+    const list = STORY_QUESTS_BY_HERO[this.heroId];
+    this.questIndex = Math.min(list.length, Math.max(0, initialIndex));
     this.group.name = 'StoryQuestObjects';
     this.group.add(this.nodesGroup);
 
@@ -55,6 +68,27 @@ export class StoryQuestManager {
     this.beaconMesh.position.y = 9;
     this.beaconMesh.visible = false;
     this.group.add(this.beaconMesh);
+
+    // Khối 3D dùng chung cho Trú ẩn (Phòng thủ) hoặc Xe tiếp tế (Hộ tống)
+    this.objectiveMesh = new THREE.Group();
+    const cartGeo = new THREE.BoxGeometry(2.2, 1.4, 3.0);
+    const cartMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+    const crystalGeo = new THREE.OctahedronGeometry(0.65, 0);
+    const crystalMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    this.geometries.push(cartGeo, crystalGeo);
+    this.materials.push(cartMat, crystalMat);
+
+    const body = new THREE.Mesh(cartGeo, cartMat);
+    body.position.y = 0.85;
+    const core = new THREE.Mesh(crystalGeo, crystalMat);
+    core.position.y = 2.1;
+    this.objectiveMesh.add(body, core);
+    this.objectiveMesh.visible = false;
+    this.group.add(this.objectiveMesh);
+  }
+
+  public getHeroId(): HeroId {
+    return this.heroId;
   }
 
   public getQuestIndex(): number {
@@ -62,18 +96,26 @@ export class StoryQuestManager {
   }
 
   public getCurrentQuest(): StoryQuestData | null {
-    return LOI_VU_STORY_QUESTS[this.questIndex] ?? null;
+    const list = STORY_QUESTS_BY_HERO[this.heroId];
+    return list[this.questIndex] ?? null;
   }
 
   public isActiveQuestStarted(): boolean {
     return this.activeQuestStarted;
   }
 
-  public setQuestIndex(index: number): void {
-    this.questIndex = Math.min(LOI_VU_STORY_QUESTS.length, Math.max(0, index));
+  public setHeroAndIndex(heroId: HeroId, index: number): void {
+    this.heroId = heroId;
+    const list = STORY_QUESTS_BY_HERO[this.heroId];
+    this.questIndex = Math.min(list.length, Math.max(0, index));
     this.activeQuestStarted = false;
     this.clearNodes();
     this.beaconMesh.visible = false;
+    this.objectiveMesh.visible = false;
+  }
+
+  public setQuestIndex(index: number): void {
+    this.setHeroAndIndex(this.heroId, index);
   }
 
   private clearNodes(): void {
@@ -84,6 +126,7 @@ export class StoryQuestManager {
     }
     this.nodes = [];
     this.nextPuzzleStep = 1;
+    this.objectiveMesh.visible = false;
   }
 
   public startCurrentStoryQuest(): StoryQuestData | null {
@@ -128,9 +171,89 @@ export class StoryQuestManager {
           done: false
         });
       }
+    } else if (q.type === 'defense') {
+      this.objMaxHp = q.defenseMaxHp ?? 240;
+      this.objHp = this.objMaxHp;
+      this.objX = q.targetX;
+      this.objZ = q.targetZ;
+      this.defenseTimeLeft = q.defenseDurationSec ?? 45;
+      this.spawnIntervalTimer = 0.2;
+      this.objectiveMesh.position.set(this.objX, 0.16, this.objZ);
+      this.objectiveMesh.visible = true;
+    } else if (q.type === 'escort' && q.escortStart) {
+      this.objMaxHp = q.escortMaxHp ?? 260;
+      this.objHp = this.objMaxHp;
+      this.objX = q.escortStart.x;
+      this.objZ = q.escortStart.z;
+      this.spawnIntervalTimer = 1.5;
+      this.objectiveMesh.position.set(this.objX, 0.16, this.objZ);
+      this.objectiveMesh.visible = true;
     }
 
     return q;
+  }
+
+  public getObjectiveTarget(): { readonly x: number; readonly z: number } | null {
+    const q = this.getCurrentQuest();
+    if (!q || !this.activeQuestStarted) return null;
+    if (q.type === 'defense' || q.type === 'escort') {
+      return { x: this.objX, z: this.objZ };
+    }
+    return null;
+  }
+
+  public damageObjective(amount: number): boolean {
+    if (amount <= 0) return false;
+    this.objHp = Math.max(0, this.objHp - amount);
+    return this.objHp <= 0;
+  }
+
+  public tickDefenseOrEscort(
+    dt: number,
+    px: number,
+    pz: number
+  ): { readonly completed: boolean; readonly spawnWaveNow: boolean } {
+    const q = this.getCurrentQuest();
+    if (!q || !this.activeQuestStarted) {
+      return { completed: false, spawnWaveNow: false };
+    }
+
+    let spawnWaveNow = false;
+    if (q.type === 'defense') {
+      this.defenseTimeLeft = Math.max(0, this.defenseTimeLeft - dt);
+      this.spawnIntervalTimer -= dt;
+      if (this.spawnIntervalTimer <= 0 && this.defenseTimeLeft > 4) {
+        this.spawnIntervalTimer = 11.0;
+        spawnWaveNow = true;
+      }
+      return { completed: this.defenseTimeLeft <= 0, spawnWaveNow };
+    }
+
+    if (q.type === 'escort' && q.escortEnd) {
+      const distPlayer = Math.hypot(px - this.objX, pz - this.objZ);
+      // Xe tiến lên khi anh hùng đi hộ tống trong bán kính 15m
+      if (distPlayer <= 15) {
+        const dx = q.escortEnd.x - this.objX;
+        const dz = q.escortEnd.z - this.objZ;
+        const d = Math.hypot(dx, dz) || 1;
+        const spd = q.escortSpeed ?? 3.4;
+        const step = Math.min(d, spd * dt);
+        this.objX += (dx / d) * step;
+        this.objZ += (dz / d) * step;
+        this.objectiveMesh.position.set(this.objX, 0.16, this.objZ);
+      }
+
+      this.spawnIntervalTimer -= dt;
+      if (this.spawnIntervalTimer <= 0) {
+        this.spawnIntervalTimer = 12.0;
+        spawnWaveNow = true;
+      }
+
+      const distToEnd = Math.hypot(q.escortEnd.x - this.objX, q.escortEnd.z - this.objZ);
+      return { completed: distToEnd <= 2.5, spawnWaveNow };
+    }
+
+    return { completed: false, spawnWaveNow: false };
   }
 
   public tryInteractNode(
@@ -162,7 +285,6 @@ export class StoryQuestManager {
             const allDone = this.nodes.every((n) => n.done);
             return { kind: 'puzzle_ok', step: node.orderOrIndex, allDone };
           }
-          // Bấm sai thứ tự -> đặt lại sạch để không bị kẹt
           this.nextPuzzleStep = 1;
           for (const n of this.nodes) {
             n.done = false;
@@ -179,7 +301,8 @@ export class StoryQuestManager {
     this.clearNodes();
     this.activeQuestStarted = false;
     this.beaconMesh.visible = false;
-    this.questIndex = Math.min(LOI_VU_STORY_QUESTS.length, this.questIndex + 1);
+    const list = STORY_QUESTS_BY_HERO[this.heroId];
+    this.questIndex = Math.min(list.length, this.questIndex + 1);
     return this.questIndex;
   }
 
@@ -190,12 +313,13 @@ export class StoryQuestManager {
     runnerPos: { readonly x: number; readonly z: number } | null
   ): StoryHudPrompt {
     this.animTime += dt;
+    const heroName = HEROES_DATA[this.heroId].name;
     const q = this.getCurrentQuest();
     if (!q) {
       this.beaconMesh.visible = false;
       return {
-        objectiveText: 'Đã hoàn thành chuỗi cốt truyện Lôi Vũ!',
-        subText: 'Bạn có thể khám phá tự do hoặc dùng Debug để chơi lại từng nhiệm vụ.',
+        objectiveText: `Đã hoàn thành chuỗi cốt truyện ${heroName}!`,
+        subText: 'Hãy đổi sang anh hùng khác tại Căn Cứ hoặc dùng Debug thử lại từng NV.',
         actionButtonLabel: null,
         markerX: px,
         markerZ: pz
@@ -207,11 +331,35 @@ export class StoryQuestManager {
       this.beaconMesh.position.set(q.targetX, 9, q.targetZ);
       const dist = Math.round(Math.hypot(px - q.targetX, pz - q.targetZ));
       return {
-        objectiveText: `NV ${q.order}/5 (Lôi Vũ): ${q.title}`,
+        objectiveText: `NV ${q.order}/5 (${heroName}): ${q.title}`,
         subText: `Địa điểm: ${q.locationName} (cách ${dist} m) — Bấm Bắt đầu`,
         actionButtonLabel: 'Bắt đầu NV',
         markerX: q.targetX,
         markerZ: q.targetZ
+      };
+    }
+
+    if (q.type === 'defense') {
+      this.beaconMesh.visible = false;
+      return {
+        objectiveText: `NV ${q.order}/5: Bảo vệ dân (${Math.ceil(this.defenseTimeLeft)}s)`,
+        subText: `Độ bền Trú ẩn: ${Math.ceil(this.objHp)}/${this.objMaxHp} HP`,
+        actionButtonLabel: null,
+        markerX: this.objX,
+        markerZ: this.objZ
+      };
+    }
+
+    if (q.type === 'escort' && q.escortEnd) {
+      this.beaconMesh.visible = true;
+      this.beaconMesh.position.set(q.escortEnd.x, 9, q.escortEnd.z);
+      const remDist = Math.round(Math.hypot(q.escortEnd.x - this.objX, q.escortEnd.z - this.objZ));
+      return {
+        objectiveText: `NV ${q.order}/5: Hộ tống Xe Tiếp Tế (còn ${remDist}m)`,
+        subText: `Máu Xe: ${Math.ceil(this.objHp)}/${this.objMaxHp} (Đi cạnh xe để xe chạy)`,
+        actionButtonLabel: null,
+        markerX: this.objX,
+        markerZ: this.objZ
       };
     }
 
@@ -226,11 +374,11 @@ export class StoryQuestManager {
         this.beaconMesh.visible = false;
       }
       return {
-        objectiveText: `NV 2/5: Giải cứu kỹ sư (${this.nodes.length - remaining.length}/${this.nodes.length})`,
+        objectiveText: `NV ${q.order}/5: Giải cứu (${this.nodes.length - remaining.length}/${this.nodes.length})`,
         subText: nearAny
-          ? `Bấm "Giải cứu" để mở lồng cho ${nearAny.label}!`
+          ? `Bấm "Giải cứu" để cứu ${nearAny.label}!`
           : nearest
-            ? `Tới lồng ${nearest.label} (cách ${Math.round(Math.hypot(px - nearest.x, pz - nearest.z))} m)`
+            ? `Tới chỗ ${nearest.label} (cách ${Math.round(Math.hypot(px - nearest.x, pz - nearest.z))} m)`
             : 'Đã cứu đủ!',
         actionButtonLabel: nearAny ? 'Giải cứu' : null,
         markerX: nearest ? nearest.x : q.targetX,
@@ -244,7 +392,7 @@ export class StoryQuestManager {
       this.beaconMesh.visible = false;
       return {
         objectiveText: 'NV 3/5: Hạ Kẻ Cắp Lõi Điện',
-        subText: `Đuổi theo và tiêu diệt trước khi nó chạy tới Rừng (cách ${Math.round(Math.hypot(px - mx, pz - mz))} m)`,
+        subText: `Đuổi theo và tiêu diệt trước khi nó tới Rừng (cách ${Math.round(Math.hypot(px - mx, pz - mz))} m)`,
         actionButtonLabel: null,
         markerX: mx,
         markerZ: mz
@@ -261,23 +409,22 @@ export class StoryQuestManager {
         this.beaconMesh.visible = false;
       }
       return {
-        objectiveText: `NV 4/5: Kích hoạt Trụ Sét ${this.nextPuzzleStep}/3`,
+        objectiveText: `NV ${q.order}/5: Kích hoạt mốc ${this.nextPuzzleStep}/3`,
         subText: nearAny
-          ? `Bấm để kích hoạt ${nearAny.label} (đúng thứ tự 1 → 2 → 3)`
+          ? `Bấm kích hoạt ${nearAny.label} (thứ tự 1 → 2 → 3)`
           : targetNode
             ? `Đi tới ${targetNode.label} (cách ${Math.round(Math.hypot(px - targetNode.x, pz - targetNode.z))} m)`
             : 'Hoàn tất giải đố!',
-        actionButtonLabel: nearAny ? `Kích hoạt Trụ ${nearAny.orderOrIndex}` : null,
+        actionButtonLabel: nearAny ? `Kích hoạt ${nearAny.orderOrIndex}` : null,
         markerX: targetNode ? targetNode.x : q.targetX,
         markerZ: targetNode ? targetNode.z : q.targetZ
       };
     }
 
-    // boss
     this.beaconMesh.visible = false;
     return {
-      objectiveText: 'NV 5/5 (Trùm): Lôi Quái Hư Không',
-      subText: 'Né các vòng sét đỏ và hạ gục Lôi Quái Hư Không!',
+      objectiveText: `NV 5/5 (Trùm): ${q.title}`,
+      subText: 'Né vòng đỏ báo đòn mạnh và hạ gục Trùm!',
       actionButtonLabel: null,
       markerX: q.targetX,
       markerZ: q.targetZ

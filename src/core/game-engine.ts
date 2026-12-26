@@ -37,8 +37,8 @@ import { StoryQuestManager } from '../quests/story-quest-manager';
 import {
   FIRST_RIFT_QUEST,
   HEROES_DATA,
-  LOI_VU_STORY_QUESTS,
   SKILLS_DATA,
+  STORY_QUESTS_BY_HERO,
   WORLD_DATA,
   type EnemyTypeId,
   type HeroId
@@ -248,7 +248,10 @@ export async function mountGame(root: HTMLElement): Promise<void> {
   );
   scene.add(questCtrl.group);
 
-  const storyQuestMgr = new StoryQuestManager(saveState.quest.storyQuestIndex);
+  const storyQuestMgr = new StoryQuestManager(
+    activeHeroId,
+    saveState.quest.storyProgress[activeHeroId]
+  );
   scene.add(storyQuestMgr.group);
 
   let bossPhaseCheckpoint: 1 | 2 = saveState.quest.bossPhaseCheckpoint === 2 ? 2 : 1;
@@ -368,6 +371,9 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     isChargingSuperJump = false;
     pendingSuperSlam = false;
     clearStoneWall();
+    enemyManager.clearAll();
+    bossPhaseCheckpoint = 1;
+    storyQuestMgr.setHeroAndIndex(nextHeroId, saveState.quest.storyProgress[nextHeroId]);
     saveState = {
       ...saveState,
       player: { ...saveState.player, heroId: nextHeroId }
@@ -383,6 +389,10 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       level: lvlInfo.level
     };
     activeProfile = updatedProfile;
+    const nextStoryProgress = {
+      ...saveState.quest.storyProgress,
+      [activeHeroId]: storyQuestMgr.getQuestIndex()
+    };
     saveState = {
       ...saveState,
       settings: {
@@ -404,7 +414,8 @@ export async function mountGame(root: HTMLElement): Promise<void> {
         questId: 'khe_nut_dau_tien',
         phase: questCtrl.getPhase(),
         currentWave: questCtrl.getCurrentWave(),
-        storyQuestIndex: storyQuestMgr.getQuestIndex(),
+        storyQuestIndex: nextStoryProgress.loi_vu,
+        storyProgress: nextStoryProgress,
         bossPhaseCheckpoint
       },
       world: {
@@ -499,7 +510,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     bossPhaseCheckpoint = 1;
     storyQuestMgr.setQuestIndex(qIdx);
 
-    if (qIdx === 0) {
+    if (activeHeroId === 'loi_vu' && qIdx === 0) {
       questCtrl.restartQuest();
       chunkManager.update(0, 22, true);
       playerController.teleport(0, 0.2, 22);
@@ -508,7 +519,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       lastKnownZ = 22;
     } else {
       questCtrl.completeQuest();
-      const q = LOI_VU_STORY_QUESTS[qIdx];
+      const q = STORY_QUESTS_BY_HERO[activeHeroId][qIdx];
       if (q) {
         chunkManager.update(q.spawnX, q.spawnZ, true);
         playerController.teleport(q.spawnX, 0.25, q.spawnZ);
@@ -566,7 +577,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
   const combatHud = new CombatHud(uiLayer, {
     onQuestAction: () => {
       audio.unlock();
-      if (storyQuestMgr.getQuestIndex() === 0) {
+      if (activeHeroId === 'loi_vu' && storyQuestMgr.getQuestIndex() === 0) {
         if (questCtrl.getPhase() === 'talk_npc') {
           dialogueContext = 'nv1';
           dialogueSpeaker = FIRST_RIFT_QUEST.npc.name;
@@ -717,7 +728,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       activeField = null;
       activeStorm = null;
       clearStoneWall();
-      if (storyQuestMgr.getQuestIndex() === 0) {
+      if (activeHeroId === 'loi_vu' && storyQuestMgr.getQuestIndex() === 0) {
         playerController.teleport(0, 0.2, -4);
         spawnWave(questCtrl.buildWaveSpawns(questCtrl.getCurrentWave()));
         persistSave(0, 0.2, -4);
@@ -796,6 +807,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       combatHud.hideDialogue();
 
       questCtrl.setState(saveState.quest.phase, saveState.quest.currentWave);
+      storyQuestMgr.setHeroAndIndex(activeHeroId, saveState.quest.storyProgress[activeHeroId]);
       forestFeatures.syncFromSave(
         saveState.world.collectedItems,
         saveState.world.unlockedFastTravel,
@@ -825,6 +837,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       lockedTargetId = null;
       enemyManager.clearAll();
       questCtrl.restartQuest();
+      storyQuestMgr.setHeroAndIndex(activeHeroId, 0);
       forestFeatures.syncFromSave(
         saveState.world.collectedItems,
         saveState.world.unlockedFastTravel,
@@ -1635,6 +1648,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       if (activeStorm.remainingSec <= 0) activeStorm = null;
     }
 
+    const objTarget = storyQuestMgr.getObjectiveTarget();
     const enemyEvents = enemyManager.update(
       dt,
       lastKnownX,
@@ -1643,8 +1657,22 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       invulnTimer > 0,
       tpCamera.getYaw(),
       lockedTargetId,
-      barrierObstacle
+      barrierObstacle,
+      objTarget
     );
+
+    if (enemyEvents.objectiveDamaged > 0 && objTarget && !playerDefeated) {
+      const destroyed = storyQuestMgr.damageObjective(enemyEvents.objectiveDamaged);
+      if (destroyed) {
+        playerDefeated = true;
+        controls.resetAll();
+        enemyManager.clearAll();
+        combatHud.showDefeatModal(
+          `NV ${storyQuestMgr.getQuestIndex() + 1}`,
+          'Mục tiêu bảo vệ đã bị phá hủy! Hãy thử lại nhiệm vụ.'
+        );
+      }
+    }
 
     if (enemyEvents.playerDamaged > 0) {
       let incoming = enemyEvents.playerDamaged;
@@ -1677,16 +1705,18 @@ export async function mountGame(root: HTMLElement): Promise<void> {
 
     if (enemyEvents.bossEnteredPhase2) {
       bossPhaseCheckpoint = 2;
-      combatHud.showToast('Lôi Quái Hư Không bước vào Giai đoạn 2!');
+      const bossName = activeHeroId === 'thach_giap' ? 'Cự Thú Băng Nham' : 'Lôi Quái Hư Không';
+      combatHud.showToast(`${bossName} bước vào Giai đoạn 2!`);
       const sq = storyQuestMgr.getCurrentQuest();
       if (sq?.bossSpawn) {
-        enemyManager.spawnEnemy('melee_rusher', sq.bossSpawn.x + 5, sq.bossSpawn.z + 4);
-        enemyManager.spawnEnemy('melee_rusher', sq.bossSpawn.x - 5, sq.bossSpawn.z - 4);
+        const helperType = activeHeroId === 'thach_giap' ? 'forest_ambusher' : 'melee_rusher';
+        enemyManager.spawnEnemy(helperType, sq.bossSpawn.x + 5, sq.bossSpawn.z + 4);
+        enemyManager.spawnEnemy(helperType, sq.bossSpawn.x - 5, sq.bossSpawn.z - 4);
       }
       persistSave(lastKnownX, lastKnownY, lastKnownZ);
     }
 
-    if (enemyEvents.runnerEscaped && storyQuestMgr.getQuestIndex() === 2 && !playerDefeated) {
+    if (enemyEvents.runnerEscaped && activeHeroId === 'loi_vu' && storyQuestMgr.getQuestIndex() === 2 && !playerDefeated) {
       playerDefeated = true;
       controls.resetAll();
       enemyManager.clearAll();
@@ -1695,7 +1725,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
 
     const aliveEnemies = enemyManager.getAliveCount();
     const activeStoryQ = storyQuestMgr.getCurrentQuest();
-    if (storyQuestMgr.getQuestIndex() === 0) {
+    if (activeHeroId === 'loi_vu' && storyQuestMgr.getQuestIndex() === 0) {
       if (questCtrl.getPhase() === 'go_plaza' && questCtrl.isPlayerArrivedAtPlaza(lastKnownX, lastKnownZ)) {
         spawnWave(questCtrl.startWaves());
         persistSave(lastKnownX, lastKnownY, lastKnownZ);
@@ -1707,8 +1737,38 @@ export async function mountGame(root: HTMLElement): Promise<void> {
         }
         persistSave(lastKnownX, lastKnownY, lastKnownZ);
       }
-    } else if (activeStoryQ && storyQuestMgr.isActiveQuestStarted()) {
-      if (activeStoryQ.type === 'chase' && aliveEnemies === 0 && !playerDefeated) {
+    } else if (activeStoryQ && storyQuestMgr.isActiveQuestStarted() && !playerDefeated) {
+      if (activeStoryQ.type === 'defense' || activeStoryQ.type === 'escort') {
+        const defState = storyQuestMgr.tickDefenseOrEscort(dt, lastKnownX, lastKnownZ);
+        if (defState.spawnWaveNow && objTarget) {
+          const foeType: EnemyTypeId = activeHeroId === 'thach_giap' && activeStoryQ.type === 'escort' ? 'forest_ambusher' : 'melee_rusher';
+          if (enemyManager.getAliveCount() <= 5) {
+            enemyManager.spawnEnemy(foeType, objTarget.x + 8, objTarget.z + 5);
+            enemyManager.spawnEnemy(foeType, objTarget.x - 8, objTarget.z - 5);
+            enemyManager.spawnEnemy('ranged_caster', objTarget.x, objTarget.z - 10);
+          }
+        }
+        if (defState.completed) {
+          const reward = activeStoryQ.rewards;
+          const nextXp = activeProfile.xp + reward.xp;
+          activeProfile = { ...activeProfile, xp: nextXp, level: computeLevelFromXp(nextXp).level };
+          saveState = {
+            ...saveState,
+            player: { ...saveState.player, upgradeShards: saveState.player.upgradeShards + reward.upgradeShards }
+          };
+          effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+          enemyManager.clearAll();
+          audio.playQuestComplete();
+          storyQuestMgr.completeCurrentQuest();
+          persistSave(lastKnownX, lastKnownY, lastKnownZ);
+          combatHud.showVictoryModal(
+            reward.xp,
+            reward.upgradeShards,
+            `Hoàn thành NV ${activeStoryQ.order}/5!`,
+            `Hoàn thành: ${activeStoryQ.title}`
+          );
+        }
+      } else if (activeStoryQ.type === 'chase' && aliveEnemies === 0) {
         const reward = activeStoryQ.rewards;
         const nextXp = activeProfile.xp + reward.xp;
         activeProfile = { ...activeProfile, xp: nextXp, level: computeLevelFromXp(nextXp).level };
@@ -1726,7 +1786,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
           'Đã mở NV 4/5: Lưới Sáng Rừng Sâu!',
           'Hoàn thành NV 3/5: Truy Đuổi Kẻ Đánh Cắp!'
         );
-      } else if (activeStoryQ.type === 'boss' && aliveEnemies === 0 && !playerDefeated) {
+      } else if (activeStoryQ.type === 'boss' && aliveEnemies === 0) {
         const reward = activeStoryQ.rewards;
         const nextXp = activeProfile.xp + reward.xp;
         activeProfile = { ...activeProfile, xp: nextXp, level: computeLevelFromXp(nextXp).level };
@@ -1742,8 +1802,8 @@ export async function mountGame(root: HTMLElement): Promise<void> {
         combatHud.showVictoryModal(
           reward.xp,
           reward.upgradeShards,
-          'Hoàn thành toàn bộ chuỗi 5 nhiệm vụ Lôi Vũ!',
-          'Hạ gục Trùm: Lôi Quái Hư Không!'
+          `Hoàn thành chuỗi 5 nhiệm vụ ${activeHeroData.name}!`,
+          `Hạ gục Trùm: ${activeStoryQ.title}!`
         );
       }
     }
@@ -1757,7 +1817,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     );
     const nv1Prompt = questCtrl.update(dt, lastKnownX, lastKnownZ, aliveEnemies);
     const questPrompt =
-      storyQuestMgr.getQuestIndex() === 0
+      activeHeroId === 'loi_vu' && storyQuestMgr.getQuestIndex() === 0
         ? { ...nv1Prompt, markerX: FIRST_RIFT_QUEST.rift.x, markerZ: FIRST_RIFT_QUEST.rift.z }
         : storyPrompt;
 

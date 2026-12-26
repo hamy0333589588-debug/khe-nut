@@ -1,0 +1,22 @@
+{
+  "name": "khe-nut",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Khe Nứt - Game siêu anh hùng 3D thế giới mở trên trình duyệt Safari iOS",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

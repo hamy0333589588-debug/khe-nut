@@ -1,11 +1,10 @@
 :root {
   --bg-deep: #0b1020;
-  --bg-panel: #151e36;
-  --bg-card: #1d2947;
   --accent-rift: #38bdf8;
   --accent-gold: #facc15;
-  --status-ok: #22c55e;
-  --status-err: #ef4444;
+  --status-ok: #4ade80;
+  --status-warn: #facc15;
+  --status-err: #f87171;
   --text-main: #f8fafc;
   --text-muted: #cbd5e1;
 
@@ -28,11 +27,12 @@
 }
 
 html,
-body {
+body,
+#app {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 25%, #19284c 0%, var(--bg-deep) 75%);
+  background: var(--bg-deep);
   color: var(--text-main);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   touch-action: none;
@@ -41,183 +41,269 @@ body {
   inset: 0;
 }
 
-#app {
+.game-stage {
+  position: relative;
   width: 100vw;
   height: 100vh;
   width: 100dvw;
   height: 100dvh;
-  padding-top: max(10px, var(--safe-top));
-  padding-right: max(14px, var(--safe-right));
-  padding-bottom: max(10px, var(--safe-bottom));
-  padding-left: max(14px, var(--safe-left));
-  display: flex;
-  flex-direction: column;
+  overflow: hidden;
 }
 
-.safe-frame {
-  flex: 1;
-  min-height: 0;
-  border: 2px solid rgba(56, 189, 248, 0.35);
-  border-radius: 16px;
-  background: rgba(21, 30, 54, 0.88);
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
+.canvas-holder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
 }
 
-.header-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+.canvas-holder canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Lớp HUD chừa tai thỏ iPhone X, Dynamic Island và thanh Home */
+.ui-safe-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  padding-top: max(8px, var(--safe-top));
+  padding-right: max(16px, var(--safe-right));
+  padding-bottom: max(12px, var(--safe-bottom));
+  padding-left: max(16px, var(--safe-left));
 }
 
-.rift-icon {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-}
-
-.brand-title {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--accent-rift);
-}
-
-.brand-sub {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.ready-pill {
+.stage-banner {
+  position: absolute;
+  top: max(10px, var(--safe-top));
+  right: max(16px, var(--safe-right));
   padding: 6px 12px;
   border-radius: 999px;
-  font-size: 0.8rem;
+  background: rgba(11, 16, 32, 0.62);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  font-size: 0.76rem;
   font-weight: 700;
-  background: rgba(34, 197, 94, 0.16);
-  border: 1px solid var(--status-ok);
-  color: #86efac;
+  color: #e0f2fe;
+  letter-spacing: 0.02em;
+  pointer-events: none;
 }
 
-.ready-pill.is-error {
-  background: rgba(239, 68, 68, 0.18);
-  border-color: var(--status-err);
-  color: #fca5a5;
-}
-
-.main-grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 12px;
-  align-items: stretch;
-}
-
-.status-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.status-card {
-  background: var(--bg-card);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 10px 12px;
+/* Bảng Debug góc trên bên trái */
+.debug-hud {
+  position: absolute;
+  top: max(8px, var(--safe-top));
+  left: max(16px, var(--safe-left));
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 4px;
+  gap: 6px;
+  pointer-events: auto;
 }
 
-.card-label {
-  font-size: 0.74rem;
+.debug-top-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-chip-btn {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.76);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.hud-quality-btn {
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+}
+
+.hud-chip-btn:active {
+  transform: scale(0.96);
+}
+
+.debug-metrics-panel {
+  background: rgba(11, 16, 32, 0.74);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  padding: 7px 11px;
+  min-width: 158px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.76rem;
+}
+
+.debug-metrics-panel.is-hidden {
+  display: none;
+}
+
+.metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   color: var(--text-muted);
 }
 
-.card-value {
-  font-size: 0.95rem;
-  font-weight: 700;
+.metric-row strong {
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
 }
 
-.val-ok {
-  color: var(--status-ok);
+.dbg-good {
+  color: var(--status-ok) !important;
 }
 
-.val-err {
-  color: var(--status-err);
+.dbg-warn {
+  color: var(--status-warn) !important;
 }
 
-.touch-tester {
-  background: linear-gradient(145deg, #1d2d52, #14203b);
-  border: 2px dashed rgba(250, 204, 21, 0.55);
-  border-radius: 14px;
-  padding: 10px 12px;
+.dbg-bad {
+  color: var(--status-err) !important;
+}
+
+/* Cụm điều khiển cảm ứng dưới đáy: Joystick trái + Nút Nhảy phải */
+.controls-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.joystick-zone {
+  position: absolute;
+  left: max(18px, calc(var(--safe-left) + 8px));
+  bottom: max(16px, calc(var(--safe-bottom) + 6px));
+  width: 156px;
+  height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joystick-base {
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.38) 0%, rgba(15, 23, 42, 0.68) 100%);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.12s ease;
+}
+
+.joystick-base.is-active {
+  border-color: rgba(56, 189, 248, 0.85);
+}
+
+.joystick-base.is-running {
+  border-color: rgba(250, 204, 21, 0.95);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
+}
+
+.joystick-knob {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  will-change: transform;
+}
+
+.action-buttons-zone {
+  position: absolute;
+  right: max(24px, calc(var(--safe-right) + 12px));
+  bottom: max(24px, calc(var(--safe-bottom) + 10px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.jump-btn {
+  width: 78px;
+  height: 78px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(250, 204, 21, 0.9);
+  background: radial-gradient(circle at 35% 30%, rgba(56, 189, 248, 0.92), rgba(3, 105, 161, 0.92));
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.jump-btn.is-pressed {
+  transform: scale(0.92);
+  background: radial-gradient(circle at 35% 30%, #facc15, #eab308);
+  color: #0b1020;
+}
+
+/* Màn hình tải & thông báo khôi phục WebGL */
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: radial-gradient(circle at 50% 35%, #19284c 0%, var(--bg-deep) 80%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 6px;
-  min-height: 110px;
-}
-
-.touch-tester.is-active {
-  border-style: solid;
-  border-color: var(--accent-gold);
-  background: linear-gradient(145deg, #273e70, #19294b);
-}
-
-.touch-count {
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: var(--accent-gold);
-  line-height: 1.1;
-}
-
-.touch-hint {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.footer-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  padding: 24px;
   gap: 10px;
 }
 
-.footer-note {
-  font-size: 0.78rem;
+.loading-overlay.is-hidden {
+  display: none;
+}
+
+.loading-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--accent-rift);
+}
+
+.loading-sub {
+  max-width: 420px;
+  font-size: 0.88rem;
   color: var(--text-muted);
+  line-height: 1.45;
 }
 
-.action-btn {
-  min-width: 120px;
-  min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 10px;
-  border: none;
-  background: var(--accent-rift);
-  color: #071121;
-  font-size: 0.86rem;
+.context-lost-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid var(--accent-gold);
+  font-size: 0.9rem;
   font-weight: 700;
-  cursor: pointer;
+  color: var(--accent-gold);
 }
 
-.action-btn:active {
-  transform: scale(0.97);
+.context-lost-banner.is-hidden {
+  display: none;
 }
 
 /* Màn hình nhắc xoay ngang khi cầm dọc trên iPhone */
@@ -262,10 +348,4 @@ body {
   font-size: 0.92rem;
   line-height: 1.45;
   color: var(--text-muted);
-}
-
-@media (max-width: 640px) {
-  .main-grid {
-    grid-template-columns: 1fr;
-  }
 }

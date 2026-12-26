@@ -33,9 +33,11 @@ import {
 import { ElectricVfxPool } from '../combat/vfx-pool';
 import { EnemyManager, type ActiveEnemy, type StoneBarrierObstacle } from '../enemies/enemy-manager';
 import { FirstRiftQuestController } from '../quests/first-rift-quest';
+import { StoryQuestManager } from '../quests/story-quest-manager';
 import {
   FIRST_RIFT_QUEST,
   HEROES_DATA,
+  LOI_VU_STORY_QUESTS,
   SKILLS_DATA,
   WORLD_DATA,
   type EnemyTypeId,
@@ -246,6 +248,11 @@ export async function mountGame(root: HTMLElement): Promise<void> {
   );
   scene.add(questCtrl.group);
 
+  const storyQuestMgr = new StoryQuestManager(saveState.quest.storyQuestIndex);
+  scene.add(storyQuestMgr.group);
+
+  let bossPhaseCheckpoint: 1 | 2 = saveState.quest.bossPhaseCheckpoint === 2 ? 2 : 1;
+
   const playerController = new PlayerController(
     RAPIER,
     physicsWorld,
@@ -303,6 +310,9 @@ export async function mountGame(root: HTMLElement): Promise<void> {
   let pendingSuperSlam = false;
 
   let dialogueIdx = 0;
+  let dialogueLines: readonly string[] = FIRST_RIFT_QUEST.npc.dialogue;
+  let dialogueSpeaker = FIRST_RIFT_QUEST.npc.name;
+  let dialogueContext: 'nv1' | 'story' = 'nv1';
 
   const clearStoneWall = (): void => {
     if (!activeWall) return;
@@ -393,7 +403,9 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       quest: {
         questId: 'khe_nut_dau_tien',
         phase: questCtrl.getPhase(),
-        currentWave: questCtrl.getCurrentWave()
+        currentWave: questCtrl.getCurrentWave(),
+        storyQuestIndex: storyQuestMgr.getQuestIndex(),
+        bossPhaseCheckpoint
       },
       world: {
         ...saveState.world,
@@ -435,10 +447,87 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     persistSave();
   };
 
+  const startStoryQuestGameplay = (qIdx: number): void => {
+    const started = storyQuestMgr.startCurrentStoryQuest();
+    if (!started) return;
+    enemyManager.clearAll();
+
+    if (started.type === 'rescue' && started.guards) {
+      let idx = 0;
+      for (const g of started.guards) {
+        for (let c = 0; c < g.count; c += 1) {
+          const ang = (idx / 5) * Math.PI * 2;
+          enemyManager.spawnEnemy(
+            g.type,
+            started.targetX + Math.cos(ang) * 9,
+            started.targetZ + Math.sin(ang) * 9
+          );
+          idx += 1;
+        }
+      }
+    } else if (started.type === 'chase' && started.chaseStart) {
+      enemyManager.spawnEnemy('thief_runner', started.chaseStart.x, started.chaseStart.z);
+    } else if (started.type === 'boss' && started.bossSpawn) {
+      enemyManager.spawnEnemy(
+        started.bossSpawn.type,
+        started.bossSpawn.x,
+        started.bossSpawn.z
+      );
+      if (bossPhaseCheckpoint === 2) {
+        enemyManager.setBossToPhase2();
+      }
+    }
+    combatHud.showToast(`Bắt đầu NV ${qIdx + 1}/5: ${started.title}`);
+  };
+
+  const finishDialogueFlow = (): void => {
+    combatHud.hideDialogue();
+    if (dialogueContext === 'nv1') {
+      questCtrl.advanceToGoPlaza();
+      persistSave();
+    } else {
+      startStoryQuestGameplay(storyQuestMgr.getQuestIndex());
+      persistSave(lastKnownX, lastKnownY, lastKnownZ);
+    }
+  };
+
+  const jumpToStoryQuestDebug = (qIdx: number): void => {
+    audio.unlock();
+    enemyManager.clearAll();
+    playerDefeated = false;
+    syncHeroStatsAndUi(true);
+    bossPhaseCheckpoint = 1;
+    storyQuestMgr.setQuestIndex(qIdx);
+
+    if (qIdx === 0) {
+      questCtrl.restartQuest();
+      chunkManager.update(0, 22, true);
+      playerController.teleport(0, 0.2, 22);
+      lastKnownX = 0;
+      lastKnownY = 0.2;
+      lastKnownZ = 22;
+    } else {
+      questCtrl.completeQuest();
+      const q = LOI_VU_STORY_QUESTS[qIdx];
+      if (q) {
+        chunkManager.update(q.spawnX, q.spawnZ, true);
+        playerController.teleport(q.spawnX, 0.25, q.spawnZ);
+        lastKnownX = q.spawnX;
+        lastKnownY = 0.25;
+        lastKnownZ = q.spawnZ;
+      }
+    }
+    combatHud.showToast(`Debug: Nhảy tới NV ${qIdx + 1}/5`);
+    persistSave(lastKnownX, lastKnownY, lastKnownZ);
+  };
+
   const debugHud = new DebugHud(uiLayer, {
     onCycleQuality: () => {
       qualityMonitor.setAutoEnabled(false);
       applyQualityPreset(nextQualityTier(qualityTier), false);
+    },
+    onJumpToQuest: (qIdx: number) => {
+      jumpToStoryQuestDebug(qIdx);
     }
   });
   debugHud.updateQualityTier(qualityTier, false);
@@ -477,49 +566,103 @@ export async function mountGame(root: HTMLElement): Promise<void> {
   const combatHud = new CombatHud(uiLayer, {
     onQuestAction: () => {
       audio.unlock();
-      if (questCtrl.getPhase() === 'talk_npc') {
-        dialogueIdx = 0;
-        const line = FIRST_RIFT_QUEST.npc.dialogue[0] ?? '';
-        combatHud.showDialogue(
-          FIRST_RIFT_QUEST.npc.name,
-          line,
-          FIRST_RIFT_QUEST.npc.dialogue.length <= 1
-        );
-      } else if (questCtrl.getPhase() === 'close_rift') {
-        questCtrl.completeQuest();
-        activeProfile = {
-          ...activeProfile,
-          xp: activeProfile.xp + FIRST_RIFT_QUEST.rewards.xp,
-          level: computeLevelFromXp(activeProfile.xp + FIRST_RIFT_QUEST.rewards.xp).level
-        };
-        saveState = {
-          ...saveState,
-          player: {
-            ...saveState.player,
-            upgradeShards: saveState.player.upgradeShards + FIRST_RIFT_QUEST.rewards.upgradeShards,
-            heroes: {
-              ...saveState.player.heroes,
-              [activeHeroId]: activeProfile
+      if (storyQuestMgr.getQuestIndex() === 0) {
+        if (questCtrl.getPhase() === 'talk_npc') {
+          dialogueContext = 'nv1';
+          dialogueSpeaker = FIRST_RIFT_QUEST.npc.name;
+          dialogueLines = FIRST_RIFT_QUEST.npc.dialogue;
+          dialogueIdx = 0;
+          combatHud.showDialogue(dialogueSpeaker, dialogueLines[0] ?? '', dialogueLines.length <= 1);
+        } else if (questCtrl.getPhase() === 'close_rift') {
+          questCtrl.completeQuest();
+          const reward = FIRST_RIFT_QUEST.rewards;
+          const nextXp = activeProfile.xp + reward.xp;
+          activeProfile = {
+            ...activeProfile,
+            xp: nextXp,
+            level: computeLevelFromXp(nextXp).level
+          };
+          saveState = {
+            ...saveState,
+            player: {
+              ...saveState.player,
+              upgradeShards: saveState.player.upgradeShards + reward.upgradeShards
             }
-          }
-        };
-        effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+          };
+          effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+          audio.playQuestComplete();
+          vfxPool.spawnRing(FIRST_RIFT_QUEST.rift.x, 0.2, FIRST_RIFT_QUEST.rift.z, 0.8, 9.0, 0.6, 0xfacc15);
+          storyQuestMgr.completeCurrentQuest();
+          persistSave();
+          combatHud.showVictoryModal(
+            reward.xp,
+            reward.upgradeShards,
+            'Đã mở NV 2/5: Mạch Điện Mất Tích!',
+            'Hoàn thành NV 1/5: Khe Nứt Đầu Tiên!'
+          );
+        }
+        return;
+      }
+
+      const sq = storyQuestMgr.getCurrentQuest();
+      if (!sq) return;
+      if (!storyQuestMgr.isActiveQuestStarted()) {
+        dialogueContext = 'story';
+        dialogueSpeaker = `NV ${sq.order}/5 • ${sq.title}`;
+        dialogueLines = sq.dialogue;
+        dialogueIdx = 0;
+        combatHud.showDialogue(dialogueSpeaker, dialogueLines[0] ?? '', dialogueLines.length <= 1);
+        return;
+      }
+
+      const res = storyQuestMgr.tryInteractNode(lastKnownX, lastKnownZ);
+      if (res.kind === 'rescue') {
         audio.playQuestComplete();
-        vfxPool.spawnRing(
-          FIRST_RIFT_QUEST.rift.x,
-          0.2,
-          FIRST_RIFT_QUEST.rift.z,
-          0.8,
-          9.0,
-          0.6,
-          0xfacc15
-        );
-        persistSave();
-        combatHud.showVictoryModal(
-          FIRST_RIFT_QUEST.rewards.xp,
-          FIRST_RIFT_QUEST.rewards.upgradeShards,
-          FIRST_RIFT_QUEST.rewards.title
-        );
+        combatHud.showToast(`Đã giải cứu ${res.label}!`);
+        if (res.allDone) {
+          const reward = sq.rewards;
+          const nextXp = activeProfile.xp + reward.xp;
+          activeProfile = { ...activeProfile, xp: nextXp, level: computeLevelFromXp(nextXp).level };
+          saveState = {
+            ...saveState,
+            player: { ...saveState.player, upgradeShards: saveState.player.upgradeShards + reward.upgradeShards }
+          };
+          effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+          enemyManager.clearAll();
+          storyQuestMgr.completeCurrentQuest();
+          persistSave();
+          combatHud.showVictoryModal(
+            reward.xp,
+            reward.upgradeShards,
+            'Đã mở NV 3/5: Truy Đuổi Kẻ Đánh Cắp!',
+            'Hoàn thành NV 2/5: Mạch Điện Mất Tích!'
+          );
+        }
+      } else if (res.kind === 'puzzle_ok') {
+        audio.playDodge();
+        combatHud.showToast(`Đã kích hoạt Trụ Sét ${res.step}/3!`);
+        if (res.allDone) {
+          const reward = sq.rewards;
+          const nextXp = activeProfile.xp + reward.xp;
+          activeProfile = { ...activeProfile, xp: nextXp, level: computeLevelFromXp(nextXp).level };
+          saveState = {
+            ...saveState,
+            player: { ...saveState.player, upgradeShards: saveState.player.upgradeShards + reward.upgradeShards }
+          };
+          effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+          audio.playQuestComplete();
+          storyQuestMgr.completeCurrentQuest();
+          persistSave();
+          combatHud.showVictoryModal(
+            reward.xp,
+            reward.upgradeShards,
+            'Đã mở NV 5/5: Trận Trùm Lôi Quái!',
+            'Hoàn thành NV 4/5: Lưới Sáng Rừng Sâu!'
+          );
+        }
+      } else if (res.kind === 'puzzle_wrong') {
+        audio.playPlayerHurt();
+        combatHud.showToast('Sai thứ tự! Hãy bật lại từ Trụ Sét 1.');
       }
     },
     onOpenBase: () => {
@@ -551,18 +694,19 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     onAdvanceDialogue: () => {
       audio.unlock();
       dialogueIdx += 1;
-      const lines = FIRST_RIFT_QUEST.npc.dialogue;
-      if (dialogueIdx < lines.length) {
+      if (dialogueIdx < dialogueLines.length) {
         combatHud.showDialogue(
-          FIRST_RIFT_QUEST.npc.name,
-          lines[dialogueIdx] ?? '',
-          dialogueIdx === lines.length - 1
+          dialogueSpeaker,
+          dialogueLines[dialogueIdx] ?? '',
+          dialogueIdx === dialogueLines.length - 1
         );
       } else {
-        combatHud.hideDialogue();
-        questCtrl.advanceToGoPlaza();
-        persistSave();
+        finishDialogueFlow();
       }
+    },
+    onSkipDialogue: () => {
+      audio.unlock();
+      finishDialogueFlow();
     },
     onRetryWave: () => {
       audio.unlock();
@@ -573,9 +717,19 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       activeField = null;
       activeStorm = null;
       clearStoneWall();
-      playerController.teleport(0, 0.2, -4);
-      spawnWave(questCtrl.buildWaveSpawns(questCtrl.getCurrentWave()));
-      persistSave(0, 0.2, -4);
+      if (storyQuestMgr.getQuestIndex() === 0) {
+        playerController.teleport(0, 0.2, -4);
+        spawnWave(questCtrl.buildWaveSpawns(questCtrl.getCurrentWave()));
+        persistSave(0, 0.2, -4);
+      } else {
+        const sq = storyQuestMgr.getCurrentQuest();
+        if (sq) {
+          chunkManager.update(sq.spawnX, sq.spawnZ, true);
+          playerController.teleport(sq.spawnX, 0.25, sq.spawnZ);
+          startStoryQuestGameplay(storyQuestMgr.getQuestIndex());
+          persistSave(sq.spawnX, 0.25, sq.spawnZ);
+        }
+      }
     },
     onRestartQuest: () => {
       audio.unlock();
@@ -1511,28 +1665,107 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       if (heroHp <= 0) {
         playerDefeated = true;
         controls.resetAll();
-        combatHud.showDefeatModal(questCtrl.getCurrentWave());
+        const cpLabel =
+          storyQuestMgr.getQuestIndex() === 4
+            ? `Giai đoạn ${bossPhaseCheckpoint}`
+            : storyQuestMgr.getQuestIndex() === 0
+              ? `Đợt ${questCtrl.getCurrentWave()}`
+              : `NV ${storyQuestMgr.getQuestIndex() + 1}`;
+        combatHud.showDefeatModal(cpLabel);
       }
+    }
+
+    if (enemyEvents.bossEnteredPhase2) {
+      bossPhaseCheckpoint = 2;
+      combatHud.showToast('Lôi Quái Hư Không bước vào Giai đoạn 2!');
+      const sq = storyQuestMgr.getCurrentQuest();
+      if (sq?.bossSpawn) {
+        enemyManager.spawnEnemy('melee_rusher', sq.bossSpawn.x + 5, sq.bossSpawn.z + 4);
+        enemyManager.spawnEnemy('melee_rusher', sq.bossSpawn.x - 5, sq.bossSpawn.z - 4);
+      }
+      persistSave(lastKnownX, lastKnownY, lastKnownZ);
+    }
+
+    if (enemyEvents.runnerEscaped && storyQuestMgr.getQuestIndex() === 2 && !playerDefeated) {
+      playerDefeated = true;
+      controls.resetAll();
+      enemyManager.clearAll();
+      combatHud.showDefeatModal('NV 3', 'Kẻ Cắp Lõi Điện đã chạy thoát vào rừng! Bấm Thử lại để đuổi bắt lại.');
     }
 
     const aliveEnemies = enemyManager.getAliveCount();
-    if (questCtrl.getPhase() === 'go_plaza' && questCtrl.isPlayerArrivedAtPlaza(lastKnownX, lastKnownZ)) {
-      spawnWave(questCtrl.startWaves());
-      persistSave(lastKnownX, lastKnownY, lastKnownZ);
-    } else if (questCtrl.getPhase() === 'combat_waves' && aliveEnemies === 0) {
-      const next = questCtrl.advanceNextWave();
-      if (!next.finishedAllWaves) {
-        heroHp = Math.min(effectiveStats.maxHp, heroHp + Math.round(effectiveStats.maxHp * 0.25));
-        spawnWave(next.spawns);
+    const activeStoryQ = storyQuestMgr.getCurrentQuest();
+    if (storyQuestMgr.getQuestIndex() === 0) {
+      if (questCtrl.getPhase() === 'go_plaza' && questCtrl.isPlayerArrivedAtPlaza(lastKnownX, lastKnownZ)) {
+        spawnWave(questCtrl.startWaves());
+        persistSave(lastKnownX, lastKnownY, lastKnownZ);
+      } else if (questCtrl.getPhase() === 'combat_waves' && aliveEnemies === 0) {
+        const next = questCtrl.advanceNextWave();
+        if (!next.finishedAllWaves) {
+          heroHp = Math.min(effectiveStats.maxHp, heroHp + Math.round(effectiveStats.maxHp * 0.25));
+          spawnWave(next.spawns);
+        }
+        persistSave(lastKnownX, lastKnownY, lastKnownZ);
       }
-      persistSave(lastKnownX, lastKnownY, lastKnownZ);
+    } else if (activeStoryQ && storyQuestMgr.isActiveQuestStarted()) {
+      if (activeStoryQ.type === 'chase' && aliveEnemies === 0 && !playerDefeated) {
+        const reward = activeStoryQ.rewards;
+        const nextXp = activeProfile.xp + reward.xp;
+        activeProfile = { ...activeProfile, xp: nextXp, level: computeLevelFromXp(nextXp).level };
+        saveState = {
+          ...saveState,
+          player: { ...saveState.player, upgradeShards: saveState.player.upgradeShards + reward.upgradeShards }
+        };
+        effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+        audio.playQuestComplete();
+        storyQuestMgr.completeCurrentQuest();
+        persistSave(lastKnownX, lastKnownY, lastKnownZ);
+        combatHud.showVictoryModal(
+          reward.xp,
+          reward.upgradeShards,
+          'Đã mở NV 4/5: Lưới Sáng Rừng Sâu!',
+          'Hoàn thành NV 3/5: Truy Đuổi Kẻ Đánh Cắp!'
+        );
+      } else if (activeStoryQ.type === 'boss' && aliveEnemies === 0 && !playerDefeated) {
+        const reward = activeStoryQ.rewards;
+        const nextXp = activeProfile.xp + reward.xp;
+        activeProfile = { ...activeProfile, xp: nextXp, level: computeLevelFromXp(nextXp).level };
+        saveState = {
+          ...saveState,
+          player: { ...saveState.player, upgradeShards: saveState.player.upgradeShards + reward.upgradeShards }
+        };
+        effectiveStats = computeEffectiveHeroStats(activeHeroData, activeProfile);
+        bossPhaseCheckpoint = 1;
+        audio.playQuestComplete();
+        storyQuestMgr.completeCurrentQuest();
+        persistSave(lastKnownX, lastKnownY, lastKnownZ);
+        combatHud.showVictoryModal(
+          reward.xp,
+          reward.upgradeShards,
+          'Hoàn thành toàn bộ chuỗi 5 nhiệm vụ Lôi Vũ!',
+          'Hạ gục Trùm: Lôi Quái Hư Không!'
+        );
+      }
     }
 
-    const questPrompt = questCtrl.update(dt, lastKnownX, lastKnownZ, aliveEnemies);
+    const runner = enemyManager.getEnemies().find((e) => e.alive && e.type === 'thief_runner');
+    const storyPrompt = storyQuestMgr.update(
+      dt,
+      lastKnownX,
+      lastKnownZ,
+      runner ? { x: runner.x, z: runner.z } : null
+    );
+    const nv1Prompt = questCtrl.update(dt, lastKnownX, lastKnownZ, aliveEnemies);
+    const questPrompt =
+      storyQuestMgr.getQuestIndex() === 0
+        ? { ...nv1Prompt, markerX: FIRST_RIFT_QUEST.rift.x, markerZ: FIRST_RIFT_QUEST.rift.z }
+        : storyPrompt;
+
     const dayInfo = dayNight.update(dt, scene, fog, hemiLight, sunLight);
     const regionName = getRegionNameAt(lastKnownX, lastKnownZ);
     heroBase.update(dt);
     combatHud.setBaseButtonVisible(heroBase.isPlayerNear(lastKnownX, lastKnownZ));
+    combatHud.updateBossBar(enemyManager.getActiveBossSnapshot());
     worldMapUi.updateMinimap(
       lastKnownX,
       lastKnownZ,
@@ -1540,7 +1773,8 @@ export async function mountGame(root: HTMLElement): Promise<void> {
       regionName,
       dayInfo.clockLabel,
       enemyManager.getEnemies(),
-      saveState.world.collectedItems
+      saveState.world.collectedItems,
+      { x: questPrompt.markerX, z: questPrompt.markerZ }
     );
 
     heroAvatar.root.position.set(lastKnownX, lastKnownY, lastKnownZ);

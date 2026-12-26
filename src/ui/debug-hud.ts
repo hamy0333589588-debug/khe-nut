@@ -3,6 +3,7 @@ import { QUALITY_PRESETS, type QualityTier } from '../core/quality';
 
 export interface DebugHudCallbacks {
   readonly onCycleQuality: () => void;
+  readonly onJumpToQuest?: (questIndex: number) => void;
 }
 
 /**
@@ -59,6 +60,13 @@ export class DebugHud {
           <span>Geo GPU</span>
           <strong id="dbg-geo">0</strong>
         </div>
+        <div class="debug-quest-jumps" id="dbg-quest-jumps">
+          <button type="button" class="dbg-qbtn" data-qidx="0">NV1</button>
+          <button type="button" class="dbg-qbtn" data-qidx="1">NV2</button>
+          <button type="button" class="dbg-qbtn" data-qidx="2">NV3</button>
+          <button type="button" class="dbg-qbtn" data-qidx="3">NV4</button>
+          <button type="button" class="dbg-qbtn" data-qidx="4">NV5</button>
+        </div>
       </div>
     `;
 
@@ -112,6 +120,20 @@ export class DebugHud {
     this.qualityBtn.addEventListener('click', (e) => {
       if ((e as PointerEvent).pointerType === 'touch') return;
       handleQuality(e);
+    });
+
+    this.container.querySelectorAll<HTMLButtonElement>('.dbg-qbtn').forEach((btn) => {
+      const triggerJump = (e: Event): void => {
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = Number.parseInt(btn.dataset['qidx'] ?? '0', 10);
+        if (Number.isFinite(idx)) callbacks.onJumpToQuest?.(idx);
+      };
+      btn.addEventListener('touchstart', triggerJump, { passive: false });
+      btn.addEventListener('click', (e) => {
+        if ((e as PointerEvent).pointerType === 'touch') return;
+        triggerJump(e);
+      });
     });
   }
 

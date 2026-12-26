@@ -218,7 +218,8 @@ export class WorldMapUi {
     regionName: string,
     clockLabel: string,
     enemies: readonly ActiveEnemy[],
-    collectedItems: readonly string[]
+    collectedItems: readonly string[],
+    questMarker?: { readonly x: number; readonly z: number } | null
   ): void {
     this.regionBadge.textContent = regionName;
     this.clockBadge.textContent = clockLabel;
@@ -274,6 +275,18 @@ export class WorldMapUi {
       ctx.beginPath();
       ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Mục tiêu nhiệm vụ đang theo dõi
+    if (questMarker) {
+      const [qx, qy] = toMini(questMarker.x, questMarker.z);
+      const clampedX = Math.max(6, Math.min(size - 6, qx));
+      const clampedY = Math.max(6, Math.min(size - 6, qy));
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(clampedX, clampedY, 5, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     // Mũi tên người chơi ở tâm

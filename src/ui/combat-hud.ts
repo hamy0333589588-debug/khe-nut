@@ -14,6 +14,7 @@ export interface CombatHudCallbacks {
   readonly onSelectHero: (heroId: HeroId) => void;
   readonly onUpgradeHero: (heroId: HeroId, branch: UpgradeBranchId) => void;
   readonly onAdvanceDialogue: () => void;
+  readonly onSkipDialogue: () => void;
   readonly onRetryWave: () => void;
   readonly onRestartQuest: () => void;
   readonly onToggleShake: (enabled: boolean) => void;
@@ -62,6 +63,13 @@ export class CombatHud {
   private readonly dialogueSpeakerEl: HTMLElement;
   private readonly dialogueTextEl: HTMLElement;
   private readonly dialogueNextBtn: HTMLButtonElement;
+  private readonly dialogueSkipBtn: HTMLButtonElement;
+
+  private readonly bossBarCard: HTMLElement;
+  private readonly bossNameEl: HTMLElement;
+  private readonly bossPhaseEl: HTMLElement;
+  private readonly bossFillEl: HTMLElement;
+  private readonly bossHpTextEl: HTMLElement;
 
   private readonly outcomeModal: HTMLElement;
   private readonly outcomeTitleEl: HTMLElement;
@@ -113,6 +121,17 @@ export class CombatHud {
         Lưu / Cài đặt
       </button>
 
+      <div class="boss-bar-card is-hidden" id="boss-bar-card">
+        <div class="boss-head-row">
+          <span class="boss-name" id="boss-name">Lôi Quái Hư Không</span>
+          <span class="boss-phase" id="boss-phase">Giai đoạn 1/2</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill bar-boss" id="boss-hp-fill"></div>
+          <span class="bar-label" id="boss-hp-text">520 / 520</span>
+        </div>
+      </div>
+
       <div class="world-toast is-hidden" id="world-toast"></div>
       <div class="damage-layer" id="damage-layer"></div>
 
@@ -137,6 +156,7 @@ export class CombatHud {
           <div class="modal-title" id="dialogue-speaker">Bác Tư</div>
           <p class="modal-body" id="dialogue-text"></p>
           <div class="modal-actions">
+            <button type="button" class="modal-btn" id="dialogue-skip">Bỏ qua</button>
             <button type="button" class="modal-btn modal-btn-primary" id="dialogue-next">Tiếp tục</button>
           </div>
         </div>
@@ -202,6 +222,13 @@ export class CombatHud {
     this.dialogueSpeakerEl = this.must('#dialogue-speaker');
     this.dialogueTextEl = this.must('#dialogue-text');
     this.dialogueNextBtn = this.must<HTMLButtonElement>('#dialogue-next');
+    this.dialogueSkipBtn = this.must<HTMLButtonElement>('#dialogue-skip');
+
+    this.bossBarCard = this.must('#boss-bar-card');
+    this.bossNameEl = this.must('#boss-name');
+    this.bossPhaseEl = this.must('#boss-phase');
+    this.bossFillEl = this.must('#boss-hp-fill');
+    this.bossHpTextEl = this.must('#boss-hp-text');
 
     this.outcomeModal = this.must('#outcome-modal');
     this.outcomeTitleEl = this.must('#outcome-title');
@@ -255,6 +282,7 @@ export class CombatHud {
       this.baseModal.classList.add('is-hidden');
     });
     bindTap(this.dialogueNextBtn, callbacks.onAdvanceDialogue);
+    bindTap(this.dialogueSkipBtn, callbacks.onSkipDialogue);
 
     bindTap(this.outcomePrimaryBtn, () => {
       if (this.outcomeMode === 'defeat') {
@@ -459,21 +487,43 @@ export class CombatHud {
     this.dialogueModal.classList.add('is-hidden');
   }
 
-  public showDefeatModal(currentWave: number): void {
+  public updateBossBar(
+    boss: { readonly name: string; readonly hp: number; readonly maxHp: number; readonly phase: 1 | 2 } | null
+  ): void {
+    if (!boss) {
+      this.bossBarCard.classList.add('is-hidden');
+      return;
+    }
+    this.bossBarCard.classList.remove('is-hidden');
+    this.bossNameEl.textContent = boss.name;
+    this.bossPhaseEl.textContent = `Giai đoạn ${boss.phase}/2`;
+    const pct = Math.max(0, Math.min(100, (boss.hp / Math.max(1, boss.maxHp)) * 100));
+    this.bossFillEl.style.width = `${pct.toFixed(1)}%`;
+    this.bossHpTextEl.textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
+  }
+
+  public showDefeatModal(checkpointLabel: string, customReason?: string): void {
     this.outcomeMode = 'defeat';
-    this.outcomeTitleEl.textContent = 'Lôi Vũ đã gục ngã!';
-    this.outcomeBodyEl.textContent = `Đừng lo, tiến trình đã được giữ nguyên. Bạn sẽ hồi đầy sinh lực và đánh lại ngay từ Đợt ${currentWave}/3.`;
-    this.outcomePrimaryBtn.textContent = `Thử lại từ Đợt ${currentWave}`;
+    this.outcomeTitleEl.textContent = 'Nhiệm vụ gián đoạn!';
+    this.outcomeBodyEl.textContent =
+      customReason ??
+      `Tiến trình đã được giữ nguyên. Bạn sẽ hồi đầy sinh lực và đánh lại ngay từ ${checkpointLabel}.`;
+    this.outcomePrimaryBtn.textContent = `Thử lại (${checkpointLabel})`;
     this.outcomeSecondaryBtn.classList.add('is-hidden');
     this.outcomeModal.classList.remove('is-hidden');
   }
 
-  public showVictoryModal(xpEarned: number, shardsEarned: number, rewardTitle: string): void {
+  public showVictoryModal(
+    xpEarned: number,
+    shardsEarned: number,
+    rewardTitle: string,
+    customHeading?: string
+  ): void {
     this.outcomeMode = 'victory';
-    this.outcomeTitleEl.textContent = 'Hoàn thành: Khe Nứt Đầu Tiên!';
-    this.outcomeBodyEl.textContent = `Bạn đã đóng thành công Khe Nứt tại Quảng trường Tân Cảng! Thưởng: +${xpEarned} XP, +${shardsEarned} Mảnh Nâng Cấp và danh hiệu "${rewardTitle}".`;
-    this.outcomePrimaryBtn.textContent = 'Khám phá tự do';
-    this.outcomeSecondaryBtn.classList.remove('is-hidden');
+    this.outcomeTitleEl.textContent = customHeading ?? 'Hoàn thành nhiệm vụ!';
+    this.outcomeBodyEl.textContent = `Thưởng: +${xpEarned} XP, +${shardsEarned} Mảnh Nâng Cấp (${rewardTitle}).`;
+    this.outcomePrimaryBtn.textContent = 'Tiếp tục';
+    this.outcomeSecondaryBtn.classList.add('is-hidden');
     this.outcomeModal.classList.remove('is-hidden');
   }
 

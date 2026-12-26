@@ -1,50 +1,44 @@
 # TIẾN ĐỘ DỰ ÁN "KHE NỨT" (PROGRESS.md)
 
-Cập nhật lần cuối: 2026-12-26 (Hoàn tất Giai đoạn 5A: Nền Chunk Streaming + Ngày/Đêm + Bản đồ + Rừng Ngọc Bích 300×300m — Chờ người dùng thử trước khi làm Núi tuyết)
+Cập nhật lần cuối: 2026-12-26 (Hoàn tất Giai đoạn 6A: Chuỗi 5 nhiệm vụ + Trùm Lôi Vũ 2 giai đoạn — Chờ người dùng thử trước khi làm Thạch Giáp)
 
 - **Repo GitHub:** `https://github.com/hamy0333589588-debug/khe-nut` (đã gắn SSH Deploy Key tự động đẩy code)
 - **Link chơi chính thức (Vercel Hobby):** `https://khe-nut-zeta.vercel.app/`
 
 ## Trạng thái các giai đoạn
-- [x] **Giai đoạn 0:** Tài liệu thiết kế ngắn, đánh giá thư viện, kế hoạch 8 giai đoạn, phân tích rủi ro iPhone X *(Đã duyệt)*
-- [x] **Giai đoạn 1:** Đăng trang thử trống lên Vercel (nối GitHub) và xác nhận kết nối *(Đã hoàn tất)*
-- [x] **Giai đoạn 2:** Nhân vật, vật lý Rapier, camera góc nhìn thứ 3, joystick đa chạm, 1 khu phố 200×200m, bảng đo FPS *(Đã hoàn tất)*
-- [x] **Giai đoạn 3:** Anh hùng Lôi Vũ, chiến đấu cơ bản, 2 loại quái, 1 nhiệm vụ, tự lưu + xuất/nhập file lưu + unit test *(Đã hoàn tất)*
-- [~] **Giai đoạn 4:** Thêm 3 anh hùng Thạch Giáp, Dạ Yến, Hỏa Linh + cây nâng cấp + đổi anh hùng tại căn cứ
-  - [x] **Giai đoạn 4A:** **Thạch Giáp** + Trạm Căn Cứ đổi anh hùng + Cây nâng cấp 3 nhánh riêng *(Đã hoàn tất)*
-  - [ ] **Giai đoạn 4B:** **Dạ Yến** *(chờ lượt hoặc sau GĐ 5 theo chỉ định)*
-  - [ ] **Giai đoạn 4C:** **Hỏa Linh** *(chờ lượt hoặc sau GĐ 5 theo chỉ định)*
-- [~] **Giai đoạn 5:** Hệ thống chia ô (chunk) + lần lượt đủ 5 vùng địa hình, ngày/đêm, bản đồ nhỏ/lớn, dịch chuyển nhanh, 5 loại quái
-  - [~] **Giai đoạn 5A (Hiện tại):** Nền **Chunk Streaming (`64×64m`)** + **Ngày/Đêm** + **Minimap & Bản đồ lớn + Dịch chuyển nhanh** + **Vùng Rừng Ngọc Bích `300×300m`** *(Đã deploy lên Vercel, chờ người dùng chơi thử trước khi sang Núi tuyết)*
-  - [ ] **Giai đoạn 5B:** **Vùng Núi tuyết** (vách đá, hang, gió lạnh đẩy người chơi, quái bay)
-  - [ ] **Giai đoạn 5C:** **Vùng Sa mạc** (cồn cát, di tích, bão cát giảm tầm nhìn, quái chui từ cát)
-  - [ ] **Giai đoạn 5D:** **Vùng Bờ biển** (cảng, hải đăng, đảo nhỏ, quái giáp dày)
-- [ ] **Giai đoạn 6:** Đủ chuỗi 5 nhiệm vụ & trùm riêng cho mỗi anh hùng, 7 loại nhiệm vụ, trận chiến trùm cuối
+- [x] **Giai đoạn 0–3:** Thiết kế, Vercel, Khu phố, Lôi Vũ, Lưu game *(Đã hoàn tất)*
+- [~] **Giai đoạn 4:** Thạch Giáp *(4A xong)*; Dạ Yến *(4B)* & Hỏa Linh *(4C)* đang chờ
+- [~] **Giai đoạn 5:** Chunk Streaming + Rừng Ngọc Bích *(5A xong)*; Núi tuyết, Sa mạc, Bờ biển đang chờ
+- [~] **Giai đoạn 6:** Chuỗi nhiệm vụ, trùm, trận cuối *(Đã duyệt bảng cốt truyện)*
+  - [~] **Giai đoạn 6A (Hiện tại):** **Chuỗi 5 nhiệm vụ & Trùm Lôi Quái Hư Không (2 giai đoạn)** của Lôi Vũ *(Đã deploy lên Vercel, chờ người dùng chơi thử trước khi làm chuỗi Thạch Giáp)*
+  - [ ] **Giai đoạn 6B:** Chuỗi 5 nhiệm vụ & Trùm của **Thạch Giáp**
+  - [ ] **Giai đoạn 6C:** Chuỗi 5 nhiệm vụ & Trùm của **Dạ Yến**
+  - [ ] **Giai đoạn 6D:** Chuỗi 5 nhiệm vụ & Trùm của **Hỏa Linh**
+  - [ ] **Giai đoạn 6E:** **Trận Cuối** (Mặc Quân 3 giai đoạn, đổi 4 anh hùng trong trận)
 - [ ] **Giai đoạn 7:** Tối ưu sâu cho iPhone X, sửa lỗi, PWA màn hình chính, âm thanh hoàn chỉnh, hướng dẫn người chơi mới
 
 ---
 
-## Nhật ký chi tiết Giai đoạn 5A (Chunk Streaming & Rừng Ngọc Bích)
+## Nhật ký chi tiết Giai đoạn 6A (Chuỗi 5 nhiệm vụ & Trùm Lôi Vũ)
 
 ### Việc đã làm
-1. **Nền Chunk Streaming (`src/world/chunk-manager.ts`, `src/ui/debug-hud.ts`):**
-   - Chia bản đồ thành các ô vuông `64×64m`, tải vùng `3×3` quanh người chơi (tối đa 1 chunk/khung hình để không khựng khi qua ranh giới) và giải phóng triệt để geometry/material/collider khi đi xa.
-   - Bổ sung chỉ số **Chunks** và **Geo GPU** lên Bảng Debug để theo dõi trực tiếp trước và sau khi chuyển vùng.
-2. **Mở cổng Bắc Thành phố (`src/world/city-district.ts`) nối liền Rừng Ngọc Bích `300×300m` (`src/world/forest-region.ts`):**
-   - Đi bộ thẳng qua cổng Bắc (`x ∈ [-14, 14], z = -100`) sang Rừng Ngọc Bích (`x ∈ [-150, 150], z ∈ [-400, -100]`) liền mạch không màn hình chờ, không rơi xuyên đất.
-   - Rừng gồm: cây dày (`InstancedMesh`), **Suối Đom Đóm** & cầu gỗ, **3 địa danh** (*Cổng Rừng Tân Cảng, Suối Đom Đóm, Đền Rễ Cây*), **5 Linh Thạch ẩn** (+40 XP & +1 Mảnh), **1 Điểm Dịch Chuyển Nhanh** cạnh Đền Rễ Cây, **2 sự kiện ngẫu nhiên** (*Phục Kích Bụi Rậm* & *Giải Vây Đền Rễ Cây*), và **1 loại quái mới** (*Báo Rừng Phục Kích* `forest_ambusher` trong `enemies.json`).
-3. **Chu kỳ Ngày/Đêm (`src/world/day-night.ts`) & Bản đồ nhỏ/lớn + Dịch chuyển nhanh (`src/ui/world-map.ts`):**
-   - Chu kỳ Ngày/Đêm 4 phút đổi màu trời, sương mù và ánh sáng tự động.
-   - **Minimap** góc trên phải cập nhật theo vị trí & hướng nhìn; bấm vào mở **Bản đồ lớn** xem toàn cảnh Thành phố + Rừng, đếm vật phẩm ẩn và **Dịch chuyển nhanh** giữa Căn Cứ Thành phố và Đền Rễ Cây.
-4. **Kiểm thử (`tests/stage5a.test.ts`):** Tổng cộng **20/20 bài test** đạt.
-
-### Việc chưa làm (Dành cho Giai đoạn 5B, 5C, 5D)
-- Núi tuyết (5B), Sa mạc (5C), Bờ biển (5D) — sẽ làm lần lượt sau khi bạn thử xong Vùng Rừng.
+1. **Định nghĩa toàn bộ nhiệm vụ bằng JSON (`src/data/story-quests.json`, `src/data/enemies.json`):**
+   - **NV 1 — Khe Nứt Đầu Tiên** *(Tiêu diệt)*: Quảng trường Tân Cảng.
+   - **NV 2 — Mạch Điện Mất Tích** *(Giải cứu)*: Phố Đông, hạ quái canh gác & phá 3 lồng từ trường cứu 3 kỹ sư.
+   - **NV 3 — Truy Đuổi Kẻ Đánh Cắp** *(Rượt đuổi)*: Bám theo hạ *Kẻ Cắp Lõi Điện* trước khi nó trốn thoát vào rừng.
+   - **NV 4 — Lưới Sáng Rừng Sâu** *(Giải đố)*: Kích hoạt 3 trụ dẫn sét đúng thứ tự `1 → 2 → 3` quanh Đền Rễ Cây (bấm sai tự reset, không bao giờ kẹt).
+   - **NV 5 — Bóng Ma Trạm Biến Áp** *(Trùm)*: Hạ **Lôi Quái Hư Không (2 giai đoạn)** tại Quảng trường Đồng Hồ — GĐ 1 bắn cầu điện; GĐ 2 (< 50% máu) gọi thêm quái và giáng sét diện rộng báo vòng đỏ lớn; thua chơi lại ngay từ giai đoạn đang đánh (`checkpoint` GĐ 1/GĐ 2).
+2. **Hỗ trợ thử nghiệm & trải nghiệm (`src/quests/story-quest-manager.ts`, `src/ui/combat-hud.ts`, `src/ui/debug-hud.ts`, `src/ui/world-map.ts`):**
+   - Nút **Bỏ qua** trên mọi hộp thoại.
+   - Thanh máu Trùm (**Boss Bar**) ghi rõ `Giai đoạn 1/2` và `Giai đoạn 2/2`.
+   - Đánh dấu mục tiêu nhiệm vụ bằng cột sáng 3D & vòng vàng trên **Minimap**.
+   - Chế độ **Debug nhảy nhiệm vụ** (`NV1`..`NV5`) ngay trong bảng Debug để nhảy thẳng tới từng nhiệm vụ.
+3. **Kiểm thử (`tests/stage6a.test.ts`):** Tổng cộng **23/23 bài test** đạt.
 
 ### Phân biệt Đã kiểm tra vs Chưa kiểm tra
 - **Đã kiểm tra (trên máy phát triển & trình duyệt máy tính mở link Vercel thật):**
-  - `npm run test`: 20/20 bài test đạt.
+  - `npm run test`: 23/23 bài test đạt.
   - `npm run build`: 0 lỗi TypeScript strict.
-  - Mở `https://khe-nut-zeta.vercel.app/`: đo Draw call & Geo GPU tại Thành phố trước khi đi, đi bộ xuyên cổng Bắc sang Rừng Ngọc Bích (xem Chunk tự nạp & giải phóng, không rơi xuyên đất), chạm Minimap mở Bản đồ lớn và Dịch chuyển nhanh về Căn Cứ Thành phố.
+  - Mở `https://khe-nut-zeta.vercel.app/`: thử nút Debug nhảy `NV2` (Giải cứu), `NV3` (Rượt đuổi), `NV4` (Giải đố), `NV5` (Trùm Lôi Quái Hư Không + Boss Bar + nút Bỏ qua hội thoại), 0 lỗi console.
 - **Chưa kiểm tra (cần người dùng thử trên iPhone thật):**
-  - Chơi liên tục **15 phút** trên iPhone (dạo giữa Thành phố & Rừng, đánh sự kiện ngẫu nhiên, nhặt linh thạch) xem có bị văng Safari hay tụt FPS dưới 30 ở mức Đồ họa Thấp không.
+  - Chơi liền mạch trên iPhone từ NV 1 → NV 5 của Lôi Vũ và đo **FPS trên iPhone X** (mức Đồ họa Thấp) khi đánh Trùm ở Giai đoạn 2.

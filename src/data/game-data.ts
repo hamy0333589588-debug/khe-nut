@@ -4,6 +4,7 @@ import enemiesJson from './enemies.json';
 import questsJson from './quests.json';
 import upgradesJson from './upgrades.json';
 import worldJson from './world.json';
+import storyQuestsJson from './story-quests.json';
 
 export type HeroId = 'loi_vu' | 'thach_giap';
 
@@ -189,12 +190,17 @@ export interface SkillsDataMap {
   };
 }
 
-export type EnemyTypeId = 'melee_rusher' | 'ranged_caster' | 'forest_ambusher';
+export type EnemyTypeId =
+  | 'melee_rusher'
+  | 'ranged_caster'
+  | 'forest_ambusher'
+  | 'thief_runner'
+  | 'boss_loi_quai';
 
 export interface EnemyArchetypeData {
   readonly id: EnemyTypeId;
   readonly name: string;
-  readonly kind: 'melee' | 'ranged' | 'ambush';
+  readonly kind: 'melee' | 'ranged' | 'ambush' | 'runner' | 'boss';
   readonly maxHp: number;
   readonly moveSpeed: number;
   readonly preferredMinDist?: number;
@@ -301,6 +307,38 @@ export interface WorldConfigData {
   readonly forestEvents: readonly ForestEventData[];
 }
 
+export type StoryQuestType = 'kill_waves' | 'rescue' | 'chase' | 'puzzle' | 'boss';
+
+export interface StoryQuestNodePoint {
+  readonly id?: string;
+  readonly step?: number;
+  readonly label: string;
+  readonly x: number;
+  readonly z: number;
+}
+
+export interface StoryQuestData {
+  readonly id: string;
+  readonly heroId: HeroId;
+  readonly order: number;
+  readonly type: StoryQuestType;
+  readonly title: string;
+  readonly locationName: string;
+  readonly targetX: number;
+  readonly targetZ: number;
+  readonly spawnX: number;
+  readonly spawnZ: number;
+  readonly dialogue: readonly string[];
+  readonly rescueNodes?: readonly StoryQuestNodePoint[];
+  readonly guards?: readonly QuestWaveSpawn[];
+  readonly chaseStart?: { readonly x: number; readonly z: number };
+  readonly chaseEnd?: { readonly x: number; readonly z: number };
+  readonly chaseFailDistance?: number;
+  readonly puzzleNodes?: readonly StoryQuestNodePoint[];
+  readonly bossSpawn?: { readonly type: EnemyTypeId; readonly x: number; readonly z: number };
+  readonly rewards: { readonly xp: number; readonly upgradeShards: number };
+}
+
 export const HEROES_DATA: Readonly<Record<HeroId, HeroData>> = heroesJson as Readonly<Record<HeroId, HeroData>>;
 export const LOI_VU_DATA: HeroData = HEROES_DATA.loi_vu;
 export const THACH_GIAP_DATA: HeroData = HEROES_DATA.thach_giap;
@@ -310,6 +348,7 @@ export const ENEMIES_DATA: Readonly<Record<EnemyTypeId, EnemyArchetypeData>> =
 export const FIRST_RIFT_QUEST: FirstRiftQuestData = questsJson.khe_nut_dau_tien as FirstRiftQuestData;
 export const UPGRADES_DATA: UpgradesConfigData = upgradesJson as UpgradesConfigData;
 export const WORLD_DATA: WorldConfigData = worldJson as WorldConfigData;
+export const LOI_VU_STORY_QUESTS: readonly StoryQuestData[] = storyQuestsJson.loi_vu as readonly StoryQuestData[];
 
 export function parseHexColor(hexString: string): number {
   const clean = hexString.startsWith('#') ? hexString.slice(1) : hexString;

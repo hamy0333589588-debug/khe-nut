@@ -46,5 +46,37 @@
     "xpReward": 30,
     "colorHex": "#15803d",
     "accentHex": "#a855f7"
+  },
+  "thief_runner": {
+    "id": "thief_runner",
+    "name": "Kẻ Cắp Lõi Điện",
+    "kind": "runner",
+    "maxHp": 130,
+    "moveSpeed": 7.0,
+    "damage": 10,
+    "attackRange": 2.0,
+    "telegraphDuration": 0.7,
+    "attackCooldown": 1.8,
+    "hitRadius": 2.0,
+    "xpReward": 60,
+    "colorHex": "#facc15",
+    "accentHex": "#ef4444"
+  },
+  "boss_loi_quai": {
+    "id": "boss_loi_quai",
+    "name": "Lôi Quái Hư Không",
+    "kind": "boss",
+    "maxHp": 520,
+    "moveSpeed": 4.2,
+    "damage": 26,
+    "attackRange": 14.0,
+    "telegraphDuration": 0.9,
+    "attackCooldown": 1.85,
+    "hitRadius": 5.5,
+    "projectileSpeed": 15.0,
+    "projectileRadius": 0.65,
+    "xpReward": 250,
+    "colorHex": "#4c1d95",
+    "accentHex": "#38bdf8"
   }
 }

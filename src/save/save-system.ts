@@ -44,6 +44,8 @@ export interface QuestProgressSave {
   readonly questId: 'khe_nut_dau_tien';
   readonly phase: FirstRiftQuestPhase;
   readonly currentWave: number;
+  readonly storyQuestIndex: number; // 0..4 = NV 1..5 của Lôi Vũ, 5 = đã xong chuỗi Lôi Vũ
+  readonly bossPhaseCheckpoint: number; // 1 hoặc 2 cho trận trùm
 }
 
 export interface WorldProgressSave {
@@ -203,7 +205,9 @@ export function createDefaultSaveData(defaultQuality: QualityTier = 'low'): KheN
     quest: {
       questId: 'khe_nut_dau_tien',
       phase: 'talk_npc',
-      currentWave: 1
+      currentWave: 1,
+      storyQuestIndex: 0,
+      bossPhaseCheckpoint: 1
     },
     world: {
       collectedItems: [],
@@ -315,6 +319,14 @@ export function parseAndValidateSaveJson(
 
   const waveRaw = isFiniteNumber(q['currentWave']) ? Math.floor(q['currentWave']) : 1;
   const currentWave = Math.min(3, Math.max(1, waveRaw));
+  const storyIdxRaw = isFiniteNumber(q['storyQuestIndex'])
+    ? Math.floor(q['storyQuestIndex'])
+    : phase === 'completed'
+      ? 1
+      : 0;
+  const storyQuestIndex = Math.min(5, Math.max(0, storyIdxRaw));
+  const bossCpRaw = isFiniteNumber(q['bossPhaseCheckpoint']) ? Math.floor(q['bossPhaseCheckpoint']) : 1;
+  const bossPhaseCheckpoint = bossCpRaw === 2 ? 2 : 1;
 
   const x = isFiniteNumber(p['x']) ? Math.max(-148, Math.min(148, p['x'])) : 0;
   const y = isFiniteNumber(p['y']) ? Math.max(0.1, Math.min(40, p['y'])) : 0.2;
@@ -384,7 +396,9 @@ export function parseAndValidateSaveJson(
       quest: {
         questId: 'khe_nut_dau_tien',
         phase,
-        currentWave
+        currentWave,
+        storyQuestIndex,
+        bossPhaseCheckpoint
       },
       world: {
         collectedItems: toStrArray(worldRaw['collectedItems'], []),

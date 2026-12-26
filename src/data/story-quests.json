@@ -1,0 +1,107 @@
+{
+  "loi_vu": [
+    {
+      "id": "loi_vu_1",
+      "heroId": "loi_vu",
+      "order": 1,
+      "type": "kill_waves",
+      "title": "Khe Nứt Đầu Tiên",
+      "locationName": "Quảng Trường Tân Cảng",
+      "targetX": 0,
+      "targetZ": -19,
+      "spawnX": 0,
+      "spawnZ": 22,
+      "dialogue": [
+        "Bác Tư: Lôi Vũ! Khe Nứt vừa xé toạc giữa Quảng Trường Trung Tâm!",
+        "Bác Tư: Hãy dọn sạch 3 đợt quái và phong ấn Khe Nứt trước khi chúng tràn ra phố!"
+      ],
+      "rewards": { "xp": 150, "upgradeShards": 3 }
+    },
+    {
+      "id": "loi_vu_2",
+      "heroId": "loi_vu",
+      "order": 2,
+      "type": "rescue",
+      "title": "Mạch Điện Mất Tích",
+      "locationName": "Phố Đông & Tháp Viễn Thông",
+      "targetX": 52,
+      "targetZ": 0,
+      "spawnX": 32,
+      "spawnZ": 0,
+      "dialogue": [
+        "Lôi Vũ: Tín hiệu cầu cứu của 3 đồng đội cũ phát ra từ khu Phố Đông!",
+        "Lôi Vũ: Mình phải hạ quái canh gác và phá 3 lồng từ trường để giải cứu họ!"
+      ],
+      "rescueNodes": [
+        { "id": "cage_1", "label": "Kỹ sư Minh", "x": 46, "z": -16 },
+        { "id": "cage_2", "label": "Kỹ sư Lan", "x": 58, "z": 10 },
+        { "id": "cage_3", "label": "Kỹ sư Hùng", "x": 42, "z": 22 }
+      ],
+      "guards": [
+        { "type": "melee_rusher", "count": 3 },
+        { "type": "ranged_caster", "count": 2 }
+      ],
+      "rewards": { "xp": 180, "upgradeShards": 3 }
+    },
+    {
+      "id": "loi_vu_3",
+      "heroId": "loi_vu",
+      "order": 3,
+      "type": "chase",
+      "title": "Truy Đuổi Kẻ Đánh Cắp",
+      "locationName": "Trục đường Bắc Tân Cảng",
+      "targetX": 0,
+      "targetZ": -70,
+      "spawnX": 0,
+      "spawnZ": -32,
+      "dialogue": [
+        "Kỹ sư Minh: Cẩn thận! Một con quái vừa cướp lõi tụ điện và đang chạy về hướng Bắc!",
+        "Lôi Vũ: Đừng hòng thoát! Dùng Tia Chớp Lướt đuổi theo hạ gục nó trước khi nó tới cổng Rừng!"
+      ],
+      "chaseStart": { "x": 0, "z": -50 },
+      "chaseEnd": { "x": 0, "z": -155 },
+      "chaseFailDistance": 12,
+      "rewards": { "xp": 200, "upgradeShards": 3 }
+    },
+    {
+      "id": "loi_vu_4",
+      "heroId": "loi_vu",
+      "order": 4,
+      "type": "puzzle",
+      "title": "Lưới Sáng Rừng Sâu",
+      "locationName": "Suối Đom Đóm & Đền Rễ Cây",
+      "targetX": 0,
+      "targetZ": -265,
+      "spawnX": 0,
+      "spawnZ": -215,
+      "dialogue": [
+        "Lôi Vũ: Dấu vết năng lượng dẫn tới Đền Rễ Cây. Cổng đền đang bị khóa bởi 3 trụ dẫn sét.",
+        "Lôi Vũ: Kích hoạt đúng thứ tự Trụ 1 → Trụ 2 → Trụ 3 để mở phong ấn!"
+      ],
+      "puzzleNodes": [
+        { "step": 1, "label": "Trụ Sét 1 (Bờ Suối)", "x": -18, "z": -235 },
+        { "step": 2, "label": "Trụ Sét 2 (Đường Mòn)", "x": 18, "z": -258 },
+        { "step": 3, "label": "Trụ Sét 3 (Cổng Đền)", "x": 0, "z": -280 }
+      ],
+      "rewards": { "xp": 220, "upgradeShards": 4 }
+    },
+    {
+      "id": "loi_vu_5",
+      "heroId": "loi_vu",
+      "order": 5,
+      "type": "boss",
+      "title": "Bóng Ma Trạm Biến Áp",
+      "locationName": "Quảng Trường Đồng Hồ (Phố Tây)",
+      "targetX": -44,
+      "targetZ": 0,
+      "spawnX": -26,
+      "spawnZ": 0,
+      "dialogue": [
+        "Lôi Quái Hư Không: Ngươi đã lần ra tới đây sao, kẻ giữ tia chớp nhỏ bé?",
+        "Lôi Vũ: Trả lại bình yên cho Tân Cảng! Trận này sẽ kết thúc ngay tại đây!"
+      ],
+      "bossSpawn": { "type": "boss_loi_quai", "x": -48, "z": 0 },
+      "rewards": { "xp": 350, "upgradeShards": 5 }
+    }
+  ]
+}

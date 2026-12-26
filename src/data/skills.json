@@ -117,5 +117,59 @@
     "knockback": 11.5,
     "pillarCount": 6,
     "duration": 1.6
+  },
+  "moc_giat": {
+    "id": "moc_giat",
+    "heroId": "da_yen",
+    "slot": 1,
+    "name": "Móc Giật",
+    "shortLabel": "Giật",
+    "description": "Phóng móc từ tính kéo quái về phía mình (hoặc tự kéo mình áp sát Trùm).",
+    "cooldown": 4.5,
+    "energyCost": 20,
+    "damage": 40,
+    "range": 14.0
+  },
+  "da_xoay": {
+    "id": "da_xoay",
+    "heroId": "da_yen",
+    "slot": 2,
+    "name": "Đá Xoay",
+    "shortLabel": "Xoay",
+    "description": "Xoay vòng cáp từ tính quét 360 độ quanh thân, gây sát thương và đẩy lùi quái.",
+    "cooldown": 6.0,
+    "energyCost": 25,
+    "damage": 46,
+    "radius": 4.4,
+    "knockback": 7.5
+  },
+  "bay_cap": {
+    "id": "bay_cap",
+    "heroId": "da_yen",
+    "slot": 3,
+    "name": "Bẫy Cáp",
+    "shortLabel": "Bẫy",
+    "description": "Giăng lưới cáp từ tính trong 4.5 giây, làm chậm 70% quái và rút máu liên tục.",
+    "cooldown": 8.5,
+    "energyCost": 30,
+    "damagePerTick": 11,
+    "tickInterval": 0.5,
+    "duration": 4.5,
+    "radius": 5.0,
+    "slowFactor": 0.3
+  },
+  "mang_cap_treo": {
+    "id": "mang_cap_treo",
+    "heroId": "da_yen",
+    "slot": 4,
+    "isUltimate": true,
+    "name": "Mạng Cáp Treo",
+    "shortLabel": "MẠNG",
+    "description": "Tuyệt chiêu: Phóng mạng lưới cáp khóa chặt quái trong 8.5m rồi kích nổ xung từ tính.",
+    "cooldown": 16.0,
+    "energyCost": 60,
+    "damage": 112,
+    "radius": 8.5,
+    "knockback": 6.0
   }
 }

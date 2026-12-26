@@ -212,26 +212,27 @@ export class EnemyManager {
       const pack = new THREE.Mesh(packGeo, accentMat);
       pack.position.set(0, 1.05, -0.38); // Lõi điện bị cướp sau lưng
       enemyGroup.add(torso, head, pack);
-    } else if (type === 'boss_loi_quai' || type === 'boss_cu_thu') {
+    } else if (type === 'boss_loi_quai' || type === 'boss_cu_thu' || type === 'boss_ung_co_gioi') {
       const isIce = type === 'boss_cu_thu';
+      const isEagle = type === 'boss_ung_co_gioi';
       const torsoGeo = new THREE.BoxGeometry(isIce ? 1.95 : 1.65, isIce ? 2.2 : 2.0, isIce ? 1.35 : 1.15);
       const headGeo = new THREE.OctahedronGeometry(isIce ? 0.72 : 0.62, 0);
-      const wingGeo = new THREE.BoxGeometry(0.35, 1.75, 0.45);
+      const wingGeo = new THREE.BoxGeometry(isEagle ? 0.55 : 0.35, isEagle ? 2.2 : 1.75, 0.45);
       const coreGeo = new THREE.OctahedronGeometry(0.38, 0);
       this.geometries.push(torsoGeo, headGeo, wingGeo, coreGeo);
 
       const torso = new THREE.Mesh(torsoGeo, bodyMat);
-      torso.position.y = 1.55;
+      torso.position.y = isEagle ? 2.05 : 1.55;
       const head = new THREE.Mesh(headGeo, darkMat);
-      head.position.y = 3.05;
+      head.position.y = isEagle ? 3.45 : 3.05;
       const leftWing = new THREE.Mesh(wingGeo, accentMat);
-      leftWing.position.set(1.25, 1.9, -0.2);
-      leftWing.rotation.z = -0.35;
+      leftWing.position.set(1.35, isEagle ? 2.4 : 1.9, -0.2);
+      leftWing.rotation.z = isEagle ? -0.65 : -0.35;
       const rightWing = new THREE.Mesh(wingGeo, accentMat);
-      rightWing.position.set(-1.25, 1.9, -0.2);
-      rightWing.rotation.z = 0.35;
+      rightWing.position.set(-1.35, isEagle ? 2.4 : 1.9, -0.2);
+      rightWing.rotation.z = isEagle ? 0.65 : 0.35;
       const core = new THREE.Mesh(coreGeo, accentMat);
-      core.position.set(0, 1.7, 0.72);
+      core.position.set(0, isEagle ? 2.15 : 1.7, 0.72);
       enemyGroup.add(torso, head, leftWing, rightWing, core);
     } else {
       // Pháp Sư Hư Không bay lơ lửng nhẹ, có trượng & lõi sáng
@@ -269,7 +270,8 @@ export class EnemyManager {
       type === 'forest_ambusher' ||
       type === 'thief_runner' ||
       type === 'boss_loi_quai' ||
-      type === 'boss_cu_thu'
+      type === 'boss_cu_thu' ||
+      type === 'boss_ung_co_gioi'
         ? new THREE.RingGeometry(0.2, archetype.hitRadius ?? 2.2, 24)
         : new THREE.PlaneGeometry(0.24, 12.0);
     teleGeo.rotateX(-Math.PI / 2);
@@ -335,7 +337,9 @@ export class EnemyManager {
     readonly phase: 1 | 2;
   } | null {
     const boss = this.enemies.find(
-      (e) => e.alive && (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu')
+      (e) =>
+        e.alive &&
+        (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu' || e.type === 'boss_ung_co_gioi')
     );
     if (!boss) return null;
     return {
@@ -348,7 +352,9 @@ export class EnemyManager {
 
   public setBossToPhase2(): void {
     const boss = this.enemies.find(
-      (e) => e.alive && (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu')
+      (e) =>
+        e.alive &&
+        (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu' || e.type === 'boss_ung_co_gioi')
     );
     if (!boss) return;
     boss.bossPhase = 2;
@@ -476,7 +482,7 @@ export class EnemyManager {
 
       e.cooldownTimer = Math.max(0, e.cooldownTimer - dt);
 
-      if ((e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu') && e.bossPhase === 1 && e.hp <= e.maxHp * 0.5) {
+      if ((e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu' || e.type === 'boss_ung_co_gioi') && e.bossPhase === 1 && e.hp <= e.maxHp * 0.5) {
         e.bossPhase = 2;
         bossEnteredPhase2 = true;
       }
@@ -499,7 +505,7 @@ export class EnemyManager {
             runnerEscaped = true;
           }
         } else {
-          const isBoss = e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu';
+          const isBoss = e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu' || e.type === 'boss_ung_co_gioi';
           const speed = e.archetype.moveSpeed * e.slowFactor * (isBoss && e.bossPhase === 2 ? 1.25 : 1);
           let moveFactor = 0;
 
@@ -588,7 +594,7 @@ export class EnemyManager {
                 playerDamaged += e.archetype.damage;
               }
             }
-          } else if (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu') {
+          } else if (e.type === 'boss_loi_quai' || e.type === 'boss_cu_thu' || e.type === 'boss_ung_co_gioi') {
             if (e.bossUsingAoe) {
               const aoeDist = Math.hypot(playerX - e.bossAoeX, playerZ - e.bossAoeZ);
               if (aoeDist <= (e.archetype.hitRadius ?? 5.5) && !playerInvulnerable) {

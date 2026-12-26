@@ -200,7 +200,8 @@ export function createDefaultSaveData(defaultQuality: QualityTier = 'low'): KheN
       z: 22,
       heroes: {
         loi_vu: createDefaultHeroProfile(0),
-        thach_giap: createDefaultHeroProfile(0)
+        thach_giap: createDefaultHeroProfile(0),
+        da_yen: createDefaultHeroProfile(0)
       }
     },
     quest: {
@@ -210,7 +211,8 @@ export function createDefaultSaveData(defaultQuality: QualityTier = 'low'): KheN
       storyQuestIndex: 0,
       storyProgress: {
         loi_vu: 0,
-        thach_giap: 0
+        thach_giap: 0,
+        da_yen: 0
       },
       bossPhaseCheckpoint: 1
     },
@@ -338,7 +340,8 @@ export function parseAndValidateSaveJson(
     isFiniteNumber(v) ? Math.min(5, Math.max(0, Math.floor(v))) : fb;
   const storyProgress: Record<HeroId, number> = {
     loi_vu: clampStory(spRaw['loi_vu'], storyQuestIndex),
-    thach_giap: clampStory(spRaw['thach_giap'], 0)
+    thach_giap: clampStory(spRaw['thach_giap'], 0),
+    da_yen: clampStory(spRaw['da_yen'], 0)
   };
   const bossCpRaw = isFiniteNumber(q['bossPhaseCheckpoint']) ? Math.floor(q['bossPhaseCheckpoint']) : 1;
   const bossPhaseCheckpoint = bossCpRaw === 2 ? 2 : 1;
@@ -358,12 +361,14 @@ export function parseAndValidateSaveJson(
 
   let loiVuProfile: HeroProfileSave;
   let thachGiapProfile: HeroProfileSave;
+  let daYenProfile: HeroProfileSave;
 
   if (version === 1) {
     // Di chuyển dữ liệu Giai đoạn 3 sang hồ sơ Lôi Vũ
     const v1Xp = isFiniteNumber(p['xp']) ? Math.max(0, Math.floor(p['xp'])) : 0;
     loiVuProfile = createDefaultHeroProfile(v1Xp);
     thachGiapProfile = createDefaultHeroProfile(0);
+    daYenProfile = createDefaultHeroProfile(0);
   } else {
     const heroesMap =
       typeof p['heroes'] === 'object' && p['heroes'] !== null
@@ -371,6 +376,7 @@ export function parseAndValidateSaveJson(
         : {};
     loiVuProfile = parseHeroProfile(heroesMap['loi_vu']);
     thachGiapProfile = parseHeroProfile(heroesMap['thach_giap']);
+    daYenProfile = parseHeroProfile(heroesMap['da_yen']);
   }
 
   const worldRaw =
@@ -405,7 +411,8 @@ export function parseAndValidateSaveJson(
         z,
         heroes: {
           loi_vu: loiVuProfile,
-          thach_giap: thachGiapProfile
+          thach_giap: thachGiapProfile,
+          da_yen: daYenProfile
         }
       },
       quest: {

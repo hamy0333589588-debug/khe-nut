@@ -387,7 +387,7 @@ export class CombatHud {
       this.baseStatusEl.textContent = statusNote;
     }
 
-    const heroOrder: readonly HeroId[] = ['loi_vu', 'thach_giap'];
+    const heroOrder: readonly HeroId[] = ['loi_vu', 'thach_giap', 'da_yen'];
     this.baseHeroListEl.innerHTML = '';
 
     for (const hid of heroOrder) {
@@ -457,8 +457,8 @@ export class CombatHud {
     const upcomingCard = document.createElement('div');
     upcomingCard.className = 'base-hero-card is-locked';
     upcomingCard.innerHTML = `
-      <div class="base-hero-name">Dạ Yến & Hỏa Linh (Sắp mở khóa)</div>
-      <div class="base-hero-role">Sẽ được thêm ngay sau khi bạn thử nghiệm xong Thạch Giáp!</div>
+      <div class="base-hero-name">Hỏa Linh (Sắp mở khóa)</div>
+      <div class="base-hero-role">Sẽ được thêm ngay sau khi bạn thử nghiệm xong Dạ Yến!</div>
     `;
     this.baseHeroListEl.appendChild(upcomingCard);
 

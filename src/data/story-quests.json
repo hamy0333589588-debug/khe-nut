@@ -210,5 +210,106 @@
       "bossSpawn": { "type": "boss_cu_thu", "x": 0, "z": -340 },
       "rewards": { "xp": 400, "upgradeShards": 5 }
     }
+  ],
+  "da_yen": [
+    {
+      "id": "da_yen_1",
+      "heroId": "da_yen",
+      "order": 1,
+      "type": "puzzle",
+      "title": "Đường Dây Đứt Đoạn",
+      "locationName": "Ga Cáp Treo Cũ (Tân Cảng)",
+      "targetX": -32,
+      "targetZ": 32,
+      "spawnX": -18,
+      "spawnZ": 18,
+      "dialogue": [
+        "Dạ Yến: Ba trạm cáp treo khu phố cũ bị đứt mạch rồi! Mình phải nối lại theo thứ tự 1 → 2 → 3!",
+        "Dạ Yến: Chạy hoặc phóng móc qua từng trạm để khôi phục đường dây!"
+      ],
+      "puzzleNodes": [
+        { "step": 1, "label": "Trạm Cáp 1 (Nam)", "x": -32, "z": 32 },
+        { "step": 2, "label": "Trạm Cáp 2 (Tây)", "x": -48, "z": 12 },
+        { "step": 3, "label": "Trạm Cáp 3 (Bắc)", "x": -32, "z": -24 }
+      ],
+      "rewards": { "xp": 180, "upgradeShards": 3 }
+    },
+    {
+      "id": "da_yen_2",
+      "heroId": "da_yen",
+      "order": 2,
+      "type": "chase",
+      "title": "Bắt Kẻ Phá Hoại",
+      "locationName": "Trục đường Bắc Tân Cảng",
+      "targetX": 0,
+      "targetZ": -50,
+      "spawnX": 0,
+      "spawnZ": -32,
+      "dialogue": [
+        "Dạ Yến: Tên phá hoại vừa giật cuộn cáp chính chạy về phía Bắc!",
+        "Dạ Yến: Dùng Móc Giật kéo hắn lại hoặc phóng móc đuổi theo hạ gục ngay!"
+      ],
+      "chaseStart": { "x": 0, "z": -50 },
+      "chaseEnd": { "x": 0, "z": -155 },
+      "chaseFailDistance": 12,
+      "rewards": { "xp": 210, "upgradeShards": 3 }
+    },
+    {
+      "id": "da_yen_3",
+      "heroId": "da_yen",
+      "order": 3,
+      "type": "escort",
+      "title": "Tín Hiệu Giữa Bão",
+      "locationName": "Rừng Ngọc Bích",
+      "targetX": 0,
+      "targetZ": -125,
+      "spawnX": 0,
+      "spawnZ": -115,
+      "dialogue": [
+        "Dạ Yến: Thiết bị dò đường cần đi xuyên rừng tới Đền Rễ Cây để định vị ổ quái bay.",
+        "Dạ Yến: Mình sẽ căng Bẫy Cáp bảo vệ nó suốt dọc đường!"
+      ],
+      "escortStart": { "x": 0, "z": -125 },
+      "escortEnd": { "x": 0, "z": -245 },
+      "escortSpeed": 3.6,
+      "escortMaxHp": 250,
+      "rewards": { "xp": 230, "upgradeShards": 3 }
+    },
+    {
+      "id": "da_yen_4",
+      "heroId": "da_yen",
+      "order": 4,
+      "type": "defense",
+      "title": "Vòng Vây Cồn Cát",
+      "locationName": "Quảng Trường Tân Cảng",
+      "targetX": 0,
+      "targetZ": -9,
+      "spawnX": 0,
+      "spawnZ": 10,
+      "dialogue": [
+        "Dạ Yến: Trạm phát tín hiệu đang bị bao vây! Dùng Bẫy Cáp và Đá Xoay giữ chân chúng 45 giây!"
+      ],
+      "defenseDurationSec": 45,
+      "defenseMaxHp": 240,
+      "rewards": { "xp": 250, "upgradeShards": 4 }
+    },
+    {
+      "id": "da_yen_5",
+      "heroId": "da_yen",
+      "order": 5,
+      "type": "boss",
+      "title": "Kẻ Săn Trên Không",
+      "locationName": "Quảng Trường Đồng Hồ",
+      "targetX": -44,
+      "targetZ": 0,
+      "spawnX": -26,
+      "spawnZ": 0,
+      "dialogue": [
+        "Ưng Cơ Giới Hư Không: Mạng cáp treo của ngươi chỉ là trò trẻ con trước đôi cánh thép của ta!",
+        "Dạ Yến: Thử xem ai nhanh hơn trên bầu trời Tân Cảng!"
+      ],
+      "bossSpawn": { "type": "boss_ung_co_gioi", "x": -48, "z": 0 },
+      "rewards": { "xp": 400, "upgradeShards": 5 }
+    }
   ]
 }

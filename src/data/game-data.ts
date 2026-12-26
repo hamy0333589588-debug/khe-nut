@@ -6,7 +6,7 @@ import upgradesJson from './upgrades.json';
 import worldJson from './world.json';
 import storyQuestsJson from './story-quests.json';
 
-export type HeroId = 'loi_vu' | 'thach_giap';
+export type HeroId = 'loi_vu' | 'thach_giap' | 'da_yen';
 
 export interface ComboStepData {
   readonly step: number;
@@ -55,6 +55,12 @@ export interface HeroData {
     readonly slamDamage: number;
     readonly slamKnockback: number;
   };
+  readonly grapple?: {
+    readonly range: number;
+    readonly pullSpeed: number;
+    readonly cooldown: number;
+    readonly energyCost: number;
+  };
   readonly basicCombo: readonly ComboStepData[];
 }
 
@@ -66,7 +72,11 @@ export type SkillId =
   | 'cu_dam_dia_chan'
   | 'tuong_da'
   | 'giap_nham'
-  | 'nui_lo';
+  | 'nui_lo'
+  | 'moc_giat'
+  | 'da_xoay'
+  | 'bay_cap'
+  | 'mang_cap_treo';
 
 export interface SkillsDataMap {
   readonly tia_chop_luot: {
@@ -188,6 +198,60 @@ export interface SkillsDataMap {
     readonly pillarCount: number;
     readonly duration: number;
   };
+  readonly moc_giat: {
+    readonly id: 'moc_giat';
+    readonly heroId: 'da_yen';
+    readonly slot: 1;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly damage: number;
+    readonly range: number;
+  };
+  readonly da_xoay: {
+    readonly id: 'da_xoay';
+    readonly heroId: 'da_yen';
+    readonly slot: 2;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly damage: number;
+    readonly radius: number;
+    readonly knockback: number;
+  };
+  readonly bay_cap: {
+    readonly id: 'bay_cap';
+    readonly heroId: 'da_yen';
+    readonly slot: 3;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly damagePerTick: number;
+    readonly tickInterval: number;
+    readonly duration: number;
+    readonly radius: number;
+    readonly slowFactor: number;
+  };
+  readonly mang_cap_treo: {
+    readonly id: 'mang_cap_treo';
+    readonly heroId: 'da_yen';
+    readonly slot: 4;
+    readonly isUltimate: boolean;
+    readonly name: string;
+    readonly shortLabel: string;
+    readonly description: string;
+    readonly cooldown: number;
+    readonly energyCost: number;
+    readonly damage: number;
+    readonly radius: number;
+    readonly knockback: number;
+  };
 }
 
 export type EnemyTypeId =
@@ -196,7 +260,8 @@ export type EnemyTypeId =
   | 'forest_ambusher'
   | 'thief_runner'
   | 'boss_loi_quai'
-  | 'boss_cu_thu';
+  | 'boss_cu_thu'
+  | 'boss_ung_co_gioi';
 
 export interface EnemyArchetypeData {
   readonly id: EnemyTypeId;
@@ -349,6 +414,7 @@ export interface StoryQuestData {
 export const HEROES_DATA: Readonly<Record<HeroId, HeroData>> = heroesJson as Readonly<Record<HeroId, HeroData>>;
 export const LOI_VU_DATA: HeroData = HEROES_DATA.loi_vu;
 export const THACH_GIAP_DATA: HeroData = HEROES_DATA.thach_giap;
+export const DA_YEN_DATA: HeroData = HEROES_DATA.da_yen;
 export const SKILLS_DATA: SkillsDataMap = skillsJson as SkillsDataMap;
 export const ENEMIES_DATA: Readonly<Record<EnemyTypeId, EnemyArchetypeData>> =
   enemiesJson as Readonly<Record<EnemyTypeId, EnemyArchetypeData>>;
@@ -357,9 +423,11 @@ export const UPGRADES_DATA: UpgradesConfigData = upgradesJson as UpgradesConfigD
 export const WORLD_DATA: WorldConfigData = worldJson as WorldConfigData;
 export const LOI_VU_STORY_QUESTS: readonly StoryQuestData[] = storyQuestsJson.loi_vu as readonly StoryQuestData[];
 export const THACH_GIAP_STORY_QUESTS: readonly StoryQuestData[] = storyQuestsJson.thach_giap as readonly StoryQuestData[];
+export const DA_YEN_STORY_QUESTS: readonly StoryQuestData[] = storyQuestsJson.da_yen as readonly StoryQuestData[];
 export const STORY_QUESTS_BY_HERO: Readonly<Record<HeroId, readonly StoryQuestData[]>> = {
   loi_vu: LOI_VU_STORY_QUESTS,
-  thach_giap: THACH_GIAP_STORY_QUESTS
+  thach_giap: THACH_GIAP_STORY_QUESTS,
+  da_yen: DA_YEN_STORY_QUESTS
 };
 
 export function parseHexColor(hexString: string): number {

@@ -69,6 +69,50 @@ export const CITY_BUILDINGS: readonly BuildingBlueprint[] = [
   { x: 69, z: 68, width: 16, depth: 15, height: 34, colorHex: 0xf43f5e, accentHex: 0xffe4e6, hasPorchStep: false }
 ];
 
+export interface GrappleAnchor {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export const CITY_GRAPPLE_ANCHORS: readonly GrappleAnchor[] = CITY_BUILDINGS.map((b) => ({
+  x: b.x + (b.x > 0 ? -b.width * 0.45 : b.width * 0.45),
+  y: SIDEWALK_HEIGHT + b.height + 0.8,
+  z: b.z + (b.z > 0 ? -b.depth * 0.45 : b.depth * 0.45)
+}));
+
+/**
+ * Tự ngắm hỗ trợ cho Dạ Yến: tìm điểm neo sáng gần nhất trong tầm (ưu tiên phía trước hướng camera).
+ */
+export function findBestGrappleAnchor(
+  px: number,
+  py: number,
+  pz: number,
+  cameraYaw: number,
+  maxRange = 30
+): GrappleAnchor | null {
+  const fwdX = -Math.sin(cameraYaw);
+  const fwdZ = -Math.cos(cameraYaw);
+  let best: GrappleAnchor | null = null;
+  let bestScore = -Infinity;
+
+  for (const a of CITY_GRAPPLE_ANCHORS) {
+    const dx = a.x - px;
+    const dy = a.y - py;
+    const dz = a.z - pz;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < 2.5 || dist > maxRange) continue;
+    const horizLen = Math.hypot(dx, dz) || 1;
+    const dot = (dx * fwdX + dz * fwdZ) / horizLen;
+    const score = dot * 2.0 - dist / maxRange;
+    if (score > bestScore) {
+      bestScore = score;
+      best = a;
+    }
+  }
+  return best;
+}
+
 interface BoxSpec {
   readonly x: number;
   readonly y: number;
@@ -510,6 +554,22 @@ export function buildCityDistrict(
   group.add(trunkMesh, crownMesh);
   geometriesToDispose.push(trunkGeo, crownGeo);
   materialsToDispose.push(trunkMat, crownMat);
+
+  // 7. Các điểm neo sáng trên mái tòa nhà cho Dạ Yến phóng móc đu dây (1 InstancedMesh)
+  const anchorGeo = new THREE.OctahedronGeometry(0.65, 0);
+  const anchorMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const anchorMesh = new THREE.InstancedMesh(anchorGeo, anchorMat, CITY_GRAPPLE_ANCHORS.length);
+  const anchorDummy = new THREE.Object3D();
+  for (let i = 0; i < CITY_GRAPPLE_ANCHORS.length; i += 1) {
+    const a = CITY_GRAPPLE_ANCHORS[i]!;
+    anchorDummy.position.set(a.x, a.y, a.z);
+    anchorDummy.updateMatrix();
+    anchorMesh.setMatrixAt(i, anchorDummy.matrix);
+  }
+  anchorMesh.instanceMatrix.needsUpdate = true;
+  group.add(anchorMesh);
+  geometriesToDispose.push(anchorGeo);
+  materialsToDispose.push(anchorMat);
 
   return {
     group,

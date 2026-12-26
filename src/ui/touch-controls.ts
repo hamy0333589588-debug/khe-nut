@@ -481,7 +481,8 @@ export class TouchAndDesktopControls {
     states: Partial<Record<CombatButtonAction, AbilityButtonUiState>>,
     isAirborne: boolean,
     isLockedOn: boolean,
-    canAirDashHero = true
+    canAirDashHero = true,
+    airActionLabel = 'Lướt K.'
   ): void {
     for (const [act, ui] of Object.entries(states) as Array<[CombatButtonAction, AbilityButtonUiState | undefined]>) {
       if (!ui) continue;
@@ -500,7 +501,7 @@ export class TouchAndDesktopControls {
 
     const dodgeRefs = this.buttons.get('dodge');
     if (dodgeRefs?.labelEl && canAirDashHero) {
-      dodgeRefs.labelEl.textContent = isAirborne ? 'Lướt K.' : 'Né';
+      dodgeRefs.labelEl.textContent = isAirborne ? airActionLabel : 'Né';
     }
     const lockRefs = this.buttons.get('lock');
     if (lockRefs) {

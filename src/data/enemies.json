@@ -95,5 +95,22 @@
     "xpReward": 280,
     "colorHex": "#1e3a8a",
     "accentHex": "#f59e0b"
+  },
+  "boss_ung_co_gioi": {
+    "id": "boss_ung_co_gioi",
+    "name": "Ưng Cơ Giới Hư Không",
+    "kind": "boss",
+    "maxHp": 580,
+    "moveSpeed": 5.2,
+    "damage": 26,
+    "attackRange": 15.0,
+    "telegraphDuration": 0.85,
+    "attackCooldown": 1.7,
+    "hitRadius": 5.2,
+    "projectileSpeed": 16.0,
+    "projectileRadius": 0.62,
+    "xpReward": 280,
+    "colorHex": "#ca8a04",
+    "accentHex": "#38bdf8"
   }
 }

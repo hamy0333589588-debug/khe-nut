@@ -148,6 +148,19 @@ export class PlayerController {
     this.controller.disableSnapToGround();
   }
 
+  public triggerGrappleLaunch(vx: number, vy: number, vz: number, durationSec: number): void {
+    this.impulseVelX = vx;
+    this.impulseVelY = vy;
+    this.impulseVelZ = vz;
+    this.impulseTimeLeft = durationSec;
+    this.wasGrounded = false;
+    this.coyoteTimer = 0;
+    this.controller.disableSnapToGround();
+    if (Math.hypot(vx, vz) > 0.1) {
+      this.facingYaw = Math.atan2(vx, vz);
+    }
+  }
+
   public getFacingYaw(): number {
     return this.facingYaw;
   }

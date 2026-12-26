@@ -11,7 +11,7 @@ import {
   type QualityTier
 } from './quality';
 import { GameAudio } from './audio';
-import { buildCityDistrict, type BuiltCityDistrict } from '../world/city-district';
+import { buildCityDistrict, findBestGrappleAnchor, type BuiltCityDistrict } from '../world/city-district';
 import { HeroBaseStation } from '../world/hero-base';
 import { ChunkManager, getRegionNameAt } from '../world/chunk-manager';
 import { buildForestChunk, ForestFeaturesController } from '../world/forest-region';
@@ -347,12 +347,20 @@ export async function mountGame(root: HTMLElement): Promise<void> {
         SKILLS_DATA.bao_set.shortLabel,
         'Né'
       );
-    } else {
+    } else if (activeHeroId === 'thach_giap') {
       controls.setSkillLabels(
         SKILLS_DATA.cu_dam_dia_chan.shortLabel,
         SKILLS_DATA.tuong_da.shortLabel,
         SKILLS_DATA.giap_nham.shortLabel,
         SKILLS_DATA.nui_lo.shortLabel,
+        'Né'
+      );
+    } else {
+      controls.setSkillLabels(
+        SKILLS_DATA.moc_giat.shortLabel,
+        SKILLS_DATA.da_xoay.shortLabel,
+        SKILLS_DATA.bay_cap.shortLabel,
+        SKILLS_DATA.mang_cap_treo.shortLabel,
         'Né'
       );
     }
@@ -1086,7 +1094,43 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     }
 
     if (inputSnap.dodgePressed) {
-      if (activeHeroId === 'loi_vu' && activeHeroData.airDash && !playerController.isGrounded() && playerController.canAirDash()) {
+      if (activeHeroId === 'da_yen' && activeHeroData.grapple && !playerController.isGrounded()) {
+        const gCfg = activeHeroData.grapple;
+        const anchor = findBestGrappleAnchor(
+          lastKnownX,
+          lastKnownY + 1.2,
+          lastKnownZ,
+          tpCamera.getYaw(),
+          gCfg.range
+        );
+        if (anchor && canActivateAbility(cooldowns.getRemaining('grapple'), heroEnergy, gCfg.energyCost)) {
+          heroEnergy -= gCfg.energyCost;
+          cooldowns.start('grapple', gCfg.cooldown * effectiveStats.cooldownMultiplier);
+          const dx = anchor.x - lastKnownX;
+          const dy = anchor.y - (lastKnownY + 1.0);
+          const dz = anchor.z - lastKnownZ;
+          const dist = Math.hypot(dx, dy, dz) || 1;
+          playerController.triggerGrappleLaunch(
+            (dx / dist) * gCfg.pullSpeed,
+            Math.max(9.5, (dy / dist) * gCfg.pullSpeed + 5.0),
+            (dz / dist) * gCfg.pullSpeed,
+            0.34
+          );
+          activePose = 'air_dash';
+          activePoseTimer = 0.34;
+          vfxPool.spawnLightningBolt(
+            lastKnownX,
+            lastKnownY + 1.2,
+            lastKnownZ,
+            anchor.x,
+            anchor.y,
+            anchor.z,
+            0xfacc15,
+            0.32
+          );
+          audio.playDodge();
+        }
+      } else if (activeHeroId === 'loi_vu' && activeHeroData.airDash && !playerController.isGrounded() && playerController.canAirDash()) {
         const airCfg = activeHeroData.airDash;
         if (canActivateAbility(cooldowns.getRemaining('air_dash'), heroEnergy, airCfg.energyCost)) {
           heroEnergy -= airCfg.energyCost;
@@ -1202,7 +1246,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
 
       if (inputSnap.ultPressed) {
         const ult = SKILLS_DATA.bao_set;
-        if (canActivateAbility(cooldowns.getRemaining(ult.id), heroEnergy, ult.energyCost)) {
+          if (canActivateAbility(cooldowns.getRemaining(ult.id), heroEnergy, ult.energyCost)) {
           heroEnergy -= ult.energyCost;
           cooldowns.start(ult.id, ult.cooldown * cdMult);
           activePose = 'skill_cast';
@@ -1214,7 +1258,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
           maybeShake(0.28);
         }
       }
-    } else {
+    } else if (activeHeroId === 'thach_giap') {
       // Bộ chiêu của Thạch Giáp
       if (inputSnap.skill1Pressed) {
         const s1 = SKILLS_DATA.cu_dam_dia_chan;
@@ -1348,6 +1392,137 @@ export async function mountGame(root: HTMLElement): Promise<void> {
             }
           }
           hitStopTimer = 0.06;
+        }
+      }
+    } else {
+      // Bộ chiêu của Dạ Yến (Móc Giật, Đá Xoay, Bẫy Cáp, Mạng Cáp Treo)
+      if (inputSnap.skill1Pressed) {
+        const s1 = SKILLS_DATA.moc_giat;
+        if (canActivateAbility(cooldowns.getRemaining(s1.id), heroEnergy, s1.energyCost)) {
+          heroEnergy -= s1.energyCost;
+          cooldowns.start(s1.id, s1.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.24;
+          const target = getFacingOrLockedTarget(lastKnownX, lastKnownZ);
+          if (target && Math.hypot(target.x - lastKnownX, target.z - lastKnownZ) <= s1.range) {
+            vfxPool.spawnLightningBolt(
+              lastKnownX,
+              lastKnownY + 1.15,
+              lastKnownZ,
+              target.x,
+              target.y + 1.0,
+              target.z,
+              0xfacc15,
+              0.25
+            );
+            const dmg = computeHeroDamage(s1.damage, activeProfile.level, powerRank);
+            if (target.archetype.kind === 'boss') {
+              const dx = target.x - lastKnownX;
+              const dz = target.z - lastKnownZ;
+              const d = Math.hypot(dx, dz) || 1;
+              playerController.triggerDashImpulse(dx / d, dz / d, 20, 0.22, true);
+              dealDamageToEnemy(target, dmg, 0, 0, true);
+            } else {
+              const fwdX = Math.sin(playerController.getFacingYaw());
+              const fwdZ = Math.cos(playerController.getFacingYaw());
+              target.x = lastKnownX + fwdX * 2.2;
+              target.z = lastKnownZ + fwdZ * 2.2;
+              dealDamageToEnemy(target, dmg, 0, 0, true);
+            }
+            audio.playLightningSkill(false);
+            maybeShake(0.14);
+          } else {
+            vfxPool.spawnLightningBolt(
+              lastKnownX,
+              lastKnownY + 1.15,
+              lastKnownZ,
+              lastKnownX + moveDirX * 8,
+              lastKnownY + 1.15,
+              lastKnownZ + moveDirZ * 8,
+              0xfacc15,
+              0.2
+            );
+            audio.playDodge();
+          }
+        }
+      }
+
+      if (inputSnap.skill2Pressed) {
+        const s2 = SKILLS_DATA.da_xoay;
+        if (canActivateAbility(cooldowns.getRemaining(s2.id), heroEnergy, s2.energyCost)) {
+          heroEnergy -= s2.energyCost;
+          cooldowns.start(s2.id, s2.cooldown * cdMult);
+          activePose = 'attack3';
+          activePoseTimer = 0.32;
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.6, s2.radius, 0.32, 0xfacc15);
+          audio.playAttack(3);
+          const dmg = computeHeroDamage(s2.damage, activeProfile.level, powerRank);
+          for (const enemy of enemyManager.getEnemies()) {
+            if (!enemy.alive) continue;
+            const dx = enemy.x - lastKnownX;
+            const dz = enemy.z - lastKnownZ;
+            const d = Math.hypot(dx, dz) || 1;
+            if (d <= s2.radius) {
+              dealDamageToEnemy(enemy, dmg, (dx / d) * s2.knockback, (dz / d) * s2.knockback, true);
+            }
+          }
+          maybeShake(0.15);
+        }
+      }
+
+      if (inputSnap.skill3Pressed) {
+        const s3 = SKILLS_DATA.bay_cap;
+        if (canActivateAbility(cooldowns.getRemaining(s3.id), heroEnergy, s3.energyCost)) {
+          heroEnergy -= s3.energyCost;
+          cooldowns.start(s3.id, s3.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.25;
+          activeField = {
+            x: lastKnownX,
+            y: lastKnownY,
+            z: lastKnownZ,
+            remainingSec: s3.duration,
+            tickTimer: 0.05
+          };
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.7, s3.radius, 0.45, 0xfacc15);
+          audio.playDodge();
+        }
+      }
+
+      if (inputSnap.ultPressed) {
+        const ult = SKILLS_DATA.mang_cap_treo;
+        if (canActivateAbility(cooldowns.getRemaining(ult.id), heroEnergy, ult.energyCost)) {
+          heroEnergy -= ult.energyCost;
+          cooldowns.start(ult.id, ult.cooldown * cdMult);
+          activePose = 'skill_cast';
+          activePoseTimer = 0.38;
+          invulnTimer = Math.max(invulnTimer, 0.55);
+          vfxPool.spawnRing(lastKnownX, lastKnownY, lastKnownZ, 0.9, ult.radius, 0.5, 0xfacc15);
+          audio.playLightningSkill(true);
+          maybeShake(0.28);
+
+          const dmg = computeHeroDamage(ult.damage, activeProfile.level, powerRank);
+          for (const enemy of enemyManager.getEnemies()) {
+            if (!enemy.alive) continue;
+            const dx = enemy.x - lastKnownX;
+            const dz = enemy.z - lastKnownZ;
+            const d = Math.hypot(dx, dz) || 1;
+            if (d <= ult.radius) {
+              vfxPool.spawnLightningBolt(
+                lastKnownX,
+                lastKnownY + 1.2,
+                lastKnownZ,
+                enemy.x,
+                enemy.y + 1.0,
+                enemy.z,
+                0xfacc15,
+                0.34
+              );
+              enemyManager.applySlow(enemy, 0.25, 2.5);
+              dealDamageToEnemy(enemy, dmg, (dx / d) * ult.knockback, (dz / d) * ult.knockback, true);
+            }
+          }
+          hitStopTimer = 0.055;
         }
       }
     }
@@ -1597,12 +1772,21 @@ export async function mountGame(root: HTMLElement): Promise<void> {
     }
 
     if (activeField) {
-      const s3 = SKILLS_DATA.luoi_dien;
+      const isCableTrap = activeHeroId === 'da_yen';
+      const s3 = isCableTrap ? SKILLS_DATA.bay_cap : SKILLS_DATA.luoi_dien;
       activeField.remainingSec -= dt;
       activeField.tickTimer -= dt;
       if (activeField.tickTimer <= 0) {
         activeField.tickTimer = s3.tickInterval;
-        vfxPool.spawnRing(activeField.x, activeField.y, activeField.z, 0.9, s3.radius, 0.48, 0x38bdf8);
+        vfxPool.spawnRing(
+          activeField.x,
+          activeField.y,
+          activeField.z,
+          0.9,
+          s3.radius,
+          0.48,
+          isCableTrap ? 0xfacc15 : 0x38bdf8
+        );
         const dmg = computeHeroDamage(s3.damagePerTick, activeProfile.level, powerRank);
         for (const enemy of enemyManager.getEnemies()) {
           if (!enemy.alive) continue;
@@ -1705,7 +1889,12 @@ export async function mountGame(root: HTMLElement): Promise<void> {
 
     if (enemyEvents.bossEnteredPhase2) {
       bossPhaseCheckpoint = 2;
-      const bossName = activeHeroId === 'thach_giap' ? 'Cự Thú Băng Nham' : 'Lôi Quái Hư Không';
+      const bossName =
+        activeHeroId === 'thach_giap'
+          ? 'Cự Thú Băng Nham'
+          : activeHeroId === 'da_yen'
+            ? 'Ưng Cơ Giới Hư Không'
+            : 'Lôi Quái Hư Không';
       combatHud.showToast(`${bossName} bước vào Giai đoạn 2!`);
       const sq = storyQuestMgr.getCurrentQuest();
       if (sq?.bossSpawn) {
@@ -1925,7 +2114,7 @@ export async function mountGame(root: HTMLElement): Promise<void> {
         lockedTargetId !== null,
         true
       );
-    } else {
+    } else if (activeHeroId === 'thach_giap') {
       controls.updateButtonsUi(
         {
           dodge: {
@@ -1958,6 +2147,47 @@ export async function mountGame(root: HTMLElement): Promise<void> {
         isAirborne,
         lockedTargetId !== null,
         false
+      );
+    } else {
+      const gCfg = HEROES_DATA.da_yen.grapple!;
+      controls.updateButtonsUi(
+        {
+          dodge: isAirborne
+            ? {
+                cooldownLeft: cooldowns.getRemaining('grapple'),
+                totalCooldown: gCfg.cooldown,
+                enoughEnergy: heroEnergy >= gCfg.energyCost
+              }
+            : {
+                cooldownLeft: cooldowns.getRemaining('dodge'),
+                totalCooldown: activeHeroData.dodge.cooldown,
+                enoughEnergy: true
+              },
+          skill1: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.moc_giat.id),
+            totalCooldown: SKILLS_DATA.moc_giat.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.moc_giat.energyCost
+          },
+          skill2: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.da_xoay.id),
+            totalCooldown: SKILLS_DATA.da_xoay.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.da_xoay.energyCost
+          },
+          skill3: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.bay_cap.id),
+            totalCooldown: SKILLS_DATA.bay_cap.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.bay_cap.energyCost
+          },
+          ult: {
+            cooldownLeft: cooldowns.getRemaining(SKILLS_DATA.mang_cap_treo.id),
+            totalCooldown: SKILLS_DATA.mang_cap_treo.cooldown,
+            enoughEnergy: heroEnergy >= SKILLS_DATA.mang_cap_treo.energyCost
+          }
+        },
+        isAirborne,
+        lockedTargetId !== null,
+        true,
+        'Móc Đu'
       );
     }
 

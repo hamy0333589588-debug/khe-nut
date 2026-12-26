@@ -134,5 +134,72 @@
         "hitStop": 0.058
       }
     ]
+  },
+  "da_yen": {
+    "id": "da_yen",
+    "name": "Dạ Yến",
+    "title": "Thợ Cáp Khu Phố Cũ",
+    "roleLabel": "Cơ động • Khống chế móc từ tính",
+    "element": "magnetic",
+    "maxHp": 175,
+    "maxEnergy": 100,
+    "energyRegenPerSec": 8.0,
+    "walkSpeed": 4.1,
+    "runSpeed": 9.0,
+    "jumpVelocity": 8.6,
+    "dodge": {
+      "speed": 17.0,
+      "duration": 0.22,
+      "invulnDuration": 0.28,
+      "cooldown": 0.85,
+      "energyCost": 0
+    },
+    "grapple": {
+      "range": 30.0,
+      "pullSpeed": 22.0,
+      "cooldown": 1.2,
+      "energyCost": 10
+    },
+    "basicCombo": [
+      {
+        "step": 1,
+        "name": "Quất Móc Trái",
+        "damage": 19,
+        "range": 3.2,
+        "arcDeg": 135,
+        "duration": 0.24,
+        "hitTime": 0.08,
+        "lunge": 2.2,
+        "energyGain": 7,
+        "knockback": 2.0,
+        "hitStop": 0.025
+      },
+      {
+        "step": 2,
+        "name": "Quất Móc Phải",
+        "damage": 24,
+        "range": 3.4,
+        "arcDeg": 155,
+        "duration": 0.26,
+        "hitTime": 0.1,
+        "lunge": 2.8,
+        "energyGain": 9,
+        "knockback": 2.8,
+        "hitStop": 0.03
+      },
+      {
+        "step": 3,
+        "name": "Cước Xoay Cáp",
+        "damage": 35,
+        "range": 3.8,
+        "arcDeg": 220,
+        "duration": 0.36,
+        "hitTime": 0.14,
+        "lunge": 3.6,
+        "energyGain": 12,
+        "knockback": 6.0,
+        "hitStop": 0.045
+      }
+    ]
   }
 }

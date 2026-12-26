@@ -72,10 +72,11 @@ export class HeroAvatar {
 
     this.rigs = {
       loi_vu: this.buildLoiVuRig(),
-      thach_giap: this.buildThachGiapRig()
+      thach_giap: this.buildThachGiapRig(),
+      da_yen: this.buildDaYenRig()
     };
 
-    this.root.add(this.rigs.loi_vu.group, this.rigs.thach_giap.group);
+    this.root.add(this.rigs.loi_vu.group, this.rigs.thach_giap.group, this.rigs.da_yen.group);
 
     // Vòng khiên khoáng thạch hổ phách hiển thị khi Thạch Giáp bật Giáp Nham
     const auraGeo = new THREE.RingGeometry(0.7, 0.95, 20);
@@ -353,10 +354,131 @@ export class HeroAvatar {
     };
   }
 
+  /**
+   * Dạ Yến: Cô thợ sửa cáp treo khu phố cũ — áo bảo hộ vàng nghệ, kính phi công trên trán,
+   * hai móc từ tính đeo hai bên hông & cổ tay.
+   */
+  private buildDaYenRig(): HeroRig {
+    const group = new THREE.Group();
+    const hips = new THREE.Group();
+    const torso = new THREE.Group();
+    const head = new THREE.Group();
+    const scarf = new THREE.Group();
+    const leftArm = new THREE.Group();
+    const leftForearm = new THREE.Group();
+    const rightArm = new THREE.Group();
+    const rightForearm = new THREE.Group();
+    const leftLeg = new THREE.Group();
+    const leftShin = new THREE.Group();
+    const rightLeg = new THREE.Group();
+    const rightShin = new THREE.Group();
+
+    const vestMat = new THREE.MeshLambertMaterial({ color: 0xeab308 }); // Vàng nghệ bảo hộ
+    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b }); // Quần bảo hộ sẫm
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0x292524 });
+    const goggleMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 }); // Kính phi công
+    const magnetMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 }); // Hai móc từ tính
+    this.materials.push(vestMat, pantsMat, skinMat, hairMat, goggleMat, magnetMat);
+
+    hips.position.set(0, 0.9, 0);
+    group.add(hips);
+    hips.add(this.makeBox(0.36, 0.16, 0.22, pantsMat, 0, 0));
+
+    // Hai móc từ tính dự phòng đeo hai bên hông
+    const leftHipHook = this.makeBox(0.12, 0.22, 0.16, magnetMat, 0.02, 0);
+    leftHipHook.position.x = 0.24;
+    const rightHipHook = this.makeBox(0.12, 0.22, 0.16, magnetMat, 0.02, 0);
+    rightHipHook.position.x = -0.24;
+    hips.add(leftHipHook, rightHipHook);
+
+    torso.position.set(0, 0.08, 0);
+    hips.add(torso);
+    torso.add(
+      this.makeBox(0.42, 0.48, 0.26, vestMat, 0.25, 0),
+      this.makeBox(0.44, 0.08, 0.28, pantsMat, 0.26, 0), // Dây đai bảo hộ
+      this.makeBox(0.14, 0.14, 0.05, goggleMat, 0.3, 0.135)
+    );
+
+    // Dải dây cáp nhỏ sau lưng
+    scarf.position.set(0, 0.46, -0.14);
+    scarf.add(this.makeBox(0.18, 0.44, 0.05, pantsMat, -0.2, -0.04));
+    torso.add(scarf);
+
+    // Đầu + Tóc buộc cao + Kính phi công trên trán
+    head.position.set(0, 0.52, 0);
+    head.add(
+      this.makeBox(0.26, 0.28, 0.26, skinMat, 0.15, 0),
+      this.makeBox(0.29, 0.14, 0.29, hairMat, 0.25, -0.01),
+      this.makeBox(0.12, 0.18, 0.12, hairMat, 0.26, -0.18), // Đuôi tóc
+      this.makeBox(0.28, 0.09, 0.07, goggleMat, 0.26, 0.135) // Kính phi công trên trán
+    );
+    torso.add(head);
+
+    // Hai tay gắn móc từ tính đôi
+    leftArm.position.set(0.28, 0.44, 0);
+    leftArm.add(this.makeBox(0.13, 0.26, 0.13, vestMat, -0.12, 0));
+    leftForearm.position.set(0, -0.24, 0);
+    leftForearm.add(
+      this.makeBox(0.12, 0.25, 0.12, pantsMat, -0.12, 0),
+      this.makeBox(0.15, 0.1, 0.18, magnetMat, -0.24, 0.03)
+    );
+    leftArm.add(leftForearm);
+    torso.add(leftArm);
+
+    rightArm.position.set(-0.28, 0.44, 0);
+    rightArm.add(this.makeBox(0.13, 0.26, 0.13, vestMat, -0.12, 0));
+    rightForearm.position.set(0, -0.24, 0);
+    rightForearm.add(
+      this.makeBox(0.12, 0.25, 0.12, pantsMat, -0.12, 0),
+      this.makeBox(0.15, 0.1, 0.18, magnetMat, -0.24, 0.03)
+    );
+    rightArm.add(rightForearm);
+    torso.add(rightArm);
+
+    leftLeg.position.set(0.11, -0.04, 0);
+    leftLeg.add(this.makeBox(0.15, 0.4, 0.15, pantsMat, -0.2, 0));
+    leftShin.position.set(0, -0.4, 0);
+    leftShin.add(
+      this.makeBox(0.14, 0.4, 0.14, pantsMat, -0.2, 0),
+      this.makeBox(0.15, 0.1, 0.22, vestMat, -0.4, 0.04)
+    );
+    leftLeg.add(leftShin);
+    hips.add(leftLeg);
+
+    rightLeg.position.set(-0.11, -0.04, 0);
+    rightLeg.add(this.makeBox(0.15, 0.4, 0.15, pantsMat, -0.2, 0));
+    rightShin.position.set(0, -0.4, 0);
+    rightShin.add(
+      this.makeBox(0.14, 0.4, 0.14, pantsMat, -0.2, 0),
+      this.makeBox(0.15, 0.1, 0.22, vestMat, -0.4, 0.04)
+    );
+    rightLeg.add(rightShin);
+    hips.add(rightLeg);
+
+    return {
+      group,
+      hips,
+      torso,
+      head,
+      scarf,
+      leftArm,
+      leftForearm,
+      rightArm,
+      rightForearm,
+      leftLeg,
+      leftShin,
+      rightLeg,
+      rightShin,
+      baseHipsY: 0.9
+    };
+  }
+
   public setHero(heroId: HeroId): void {
     this.activeHeroId = heroId;
     this.rigs.loi_vu.group.visible = heroId === 'loi_vu';
     this.rigs.thach_giap.group.visible = heroId === 'thach_giap';
+    this.rigs.da_yen.group.visible = heroId === 'da_yen';
     this.blobShadow.scale.setScalar(heroId === 'thach_giap' ? 1.28 : 1.0);
   }
 
